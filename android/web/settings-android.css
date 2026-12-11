@@ -1,0 +1,8 @@
+/* Phone adjustments on top of the desktop settings styles. */
+body { padding: 16px 14px 0; font-size: 15px; }
+input:not([type=checkbox]), select { padding: 11px 12px; font-size: 16px; } /* 16px: no zoom on focus */
+input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+label.check { align-items: flex-start; }
+footer { flex-wrap: wrap; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+button { padding: 12px 18px; }
+@media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } }

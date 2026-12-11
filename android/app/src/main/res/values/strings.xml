@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Vortex</string>
-    <string name="address_title">Vortex site address</string>
-    <string name="address_message">The address of your Vortex dashboard, e.g. vortex.example.com or http://192.168.1.20:8080</string>
-    <string name="open">Open</string>
-    <string name="reset">Default</string>
-    <string name="retry">Retry</string>
-    <string name="change_address">Change address</string>
-    <string name="error_title">Can\'t reach Vortex</string>
-    <string name="error_message">%1$s didn\'t load (%2$s). Check your connection, or change the address.</string>
-    <string name="shortcut_change_short">Site address</string>
-    <string name="shortcut_change_long">Change site address</string>
+    <string name="shortcut_settings_short">Settings</string>
+    <string name="shortcut_settings_long">Vortex settings</string>
 </resources>

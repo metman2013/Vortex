@@ -26,7 +26,8 @@ jobs:
       - run: npm test
       - run: for f in server/*.js server/lib/*.js server/providers/*.js scripts/*.js web/js/*.js; do node --check "$f"; done
       - run: bash -n deploy/install.sh
-      - run: node --check desktop/main.mjs && node --check desktop/settings.js
+      - run: node --check desktop/main.mjs && node --check desktop/settings.js && node --check desktop/settings-providers.js
+      - run: for f in android/web/*.js android/web/js/*.js; do node --check "$f"; done
 
   image:
     needs: test

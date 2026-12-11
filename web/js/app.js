@@ -19,7 +19,14 @@ const BG_LABEL = { weather: 'Weather', temperature: 'Temp', minimal: 'Plain' };
 const state = { sky: null, scene: null, bg: 'weather', cond: null, config: {}, current: null, updated: 0, history: [], fmt: makeFormatter('imperial'), tz: undefined, chart: 'temp', windAngle: null, avgAngle: null };
 
 // ------------------------------------------------------------------ fetch
+// Apps that bundle the dashboard (Android) supply the data from inside the
+// page instead of a server: VORTEX_ENV.local names a module exporting api(name).
+let localApi = null;
 async function getJSON(name) {
+  if (env.local) {
+    localApi ??= import(env.local).then((m) => m.api);
+    return (await localApi)(name);
+  }
   const res = await fetch(`${apiBase}${name}${name.includes('?') ? '&' : '?'}_=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   return res.json();
@@ -273,6 +280,7 @@ function renderStatus() {
   const mode = state.config.mode || 'live';
   if (!state.current) {
     dot.className = 'dot error';
+    if (state.error) set('updated', state.error);
     return;
   }
   const age = Date.now() - state.current.dateutc;
@@ -329,6 +337,7 @@ async function refreshCurrent() {
   try {
     const j = await getJSON('current.json');
     if (j.data) { state.current = j.data; state.updated = j.updated; }
+    state.error = j.error || null; // e.g. wrong API keys, shown while there's no data
     renderCurrent();
   } catch (e) {
     console.warn(e.message);
@@ -405,7 +414,13 @@ async function boot() {
   state.fmt = makeFormatter(units);
   set('btn-units', units === 'metric' ? '°C' : '°F');
   $('btn-units').addEventListener('click', () => setUnits(state.fmt.system === 'metric' ? 'imperial' : 'metric'));
-  $('btn-full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()));
+  if (env.settingsUrl) {
+    // App builds: a settings button in place of full screen (the app is already full screen).
+    const btn = $('btn-full');
+    btn.title = 'Settings'; btn.setAttribute('aria-label', 'Settings');
+    btn.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+    btn.addEventListener('click', () => { location.href = env.settingsUrl; });
+  } else $('btn-full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()));
 
   tickClock();
   setInterval(tickClock, 1000);

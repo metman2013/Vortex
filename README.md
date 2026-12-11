@@ -13,7 +13,7 @@ Run it however suits you. **Step-by-step guides are in [`docs/`](docs/README.md)
 | Docker / Portainer | home server, NAS, existing Docker host | live (30 s) | [install-docker.md](docs/install-docker.md) |
 | GitHub Pages | free public site on your own domain | ~10 min snapshots, or live from your server | [install-github-pages.md](docs/install-github-pages.md) |
 | Desktop app | Windows PC, Mac or Linux desktop; wall displays | live (30 s) | [install-desktop.md](docs/install-desktop.md) |
-| Phone / Android app | home screen on Android or iPhone | same as your site | [install-android.md](docs/install-android.md) |
+| Phone / Android app | home screen on Android or iPhone; the Android app works on its own like the desktop app | live (~1 min) | [install-android.md](docs/install-android.md) |
 
 ## What's on the screen
 
@@ -100,8 +100,9 @@ The site runs your latest GitHub **Release**; the data refreshes every ~10 minut
 workflow (or download a Release) and install `Vortex-Weather-…-win-x64.exe`.
 
 **Phone** ([guide](docs/install-android.md)): the dashboard fits phone screens and
-can be added to the home screen from the browser. Android users can also install
-`Vortex-Weather-…-android.apk` from a Release.
+can be added to the home screen from the browser. Or install the Android app,
+`Vortex-Weather-…-android.apk` from a Release: enter your station's keys in its
+settings and it works on its own, like the desktop app.
 
 ## Development
 

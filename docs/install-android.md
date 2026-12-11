@@ -6,12 +6,10 @@ home screen:
 | | Home-screen web app | Android app (.apk) |
 | --- | --- | --- |
 | Phones | Android and iPhone | Android 7 or newer |
+| Shows | your Vortex site | your station, directly (its own settings, like the desktop app) |
+| Needs | a Vortex site (Pages, Docker, VM…) | your station's API keys |
 | Install from | the browser | the repository's **Releases** page |
 | Updates | automatic (it's your site) | install each release's new `.apk` |
-| Needs | nothing | allowing installs from your browser or file manager |
-
-Both show the same live site, so pick whichever you prefer. The web app is the
-simplest.
 
 ## Option 1: add the site to your home screen
 
@@ -24,8 +22,10 @@ simplest.
 ## Option 2: the Android app
 
 Each release attaches `Vortex-Weather-<version>-android.apk` to the GitHub
-Release. The app opens your Vortex site full screen; links to other sites open
-in your browser.
+Release. Like the desktop app it is **self-contained**: the dashboard is built
+into the app, you enter your station's keys in its settings, and the phone
+fetches the data straight from your station's cloud service. It needs no
+Vortex server or website.
 
 ### Install
 
@@ -36,19 +36,35 @@ in your browser.
 3. Google Play Protect may warn that it doesn't recognise the app, because it
    isn't from the Play Store. Choose **More details → Install anyway**.
 
-### Which site it opens
+### Set it up
 
-The address is built into the APK when it is made:
+The first time you open Vortex it shows **Vortex settings**:
 
-1. the repository variable `ANDROID_URL`, if set
-   (e.g. `https://vortex.example.com/`, or `http://192.168.1.20:8080/` for a
-   server on your home network);
-2. otherwise `https://<PAGES_CNAME>/`, if that variable is set;
-3. otherwise `https://<owner>.github.io/<repo>/`.
+1. **Where your data comes from:** pick your station's service (Ambient
+   Weather, Ecowitt, Weather Underground, Davis WeatherLink, Tempest), or
+   *No station* for forecast-model data for a location. The same keys as the
+   desktop app; the screen links to where to get them.
+2. **Several Ambient stations?** Enter the one you want in **Station MAC**
+   (as shown on ambientweather.net, e.g. `00:0E:C6:12:34:56`).
+3. Optionally set the name, location, units, background and radar
+   (*NOAA NEXRAD* for the US, *RainViewer* worldwide).
+4. Tap **Save**. The dashboard opens with your station's data.
 
-To use a different address on one phone: **long-press the Vortex icon →
-Site address**, enter it and tap **Open** (**Default** goes back to the built-in
-one). The same choice appears if the site can't be reached.
+Change settings later with the **⚙** button at the top of the dashboard, or
+long-press the Vortex icon → **Settings**. **Use demo data** shows generated
+data for trying it out.
+
+Good to know:
+
+- Your keys are kept only on the phone, in Vortex's private app storage.
+- Vortex fetches new readings while it's open (every minute or so, depending
+  on the service) and keeps the last 48 hours of history on the phone, so the
+  charts fill in over time. It also loads the service's recent history
+  when it starts, where the service offers it.
+- *Local uploads only* (your station sending straight to Vortex on your
+  network) needs the server or desktop app, so it isn't offered here.
+- **Keep the screen on** in settings turns a spare phone or tablet into a
+  wall display.
 
 ### Signing key (so updates install over the old version)
 
@@ -101,8 +117,12 @@ uninstalled once.
 Locally, with Android Studio or the Android SDK installed:
 
 ```bash
-cd android && ./gradlew assembleRelease -PvortexUrl=https://vortex.example.com/
+cd android && ./gradlew assembleRelease
 ```
+
+The build copies the dashboard (`web/`), the station providers
+(`server/providers`, `server/lib`) and the shared settings files from
+`desktop/` into the app, with the Android-only parts from `android/web/`.
 
 The APK is written to `android/app/build/outputs/apk/release/`.
 
@@ -111,6 +131,7 @@ The APK is written to `android/app/build/outputs/apk/release/`.
 | Problem | Fix |
 | --- | --- |
 | "App not installed" when updating | The new APK has a different signing key. Uninstall Vortex, then install it again, and set up a signing key (above) so it doesn't happen again |
-| "Can't reach Vortex" | Check the phone's connection. For a server at home, the phone must be on the same network (or use your public address) |
-| Blank radar or map | Those load from the internet; check the connection |
-| Wrong site | Long-press the icon → **Site address** |
+| Dashboard says it can't reach the data, or "access denied" | Open **⚙ Settings** and check the keys. The error is shown under the station name |
+| Shows the wrong Ambient station | Settings → **Station MAC**, copied from ambientweather.net |
+| Charts are short | History builds up while Vortex is open, plus what your service provides when it starts |
+| Blank radar or map | Those load from the internet; check the connection. In the US, try Radar → *NOAA NEXRAD* |

@@ -1,0 +1,34 @@
+// Weather sources offered in the settings screens: the desktop app's and the
+// Android app's (which skips 'local'). Each: label, help, link, fields:
+// [env name, label, secret?].
+window.VORTEX_PROVIDERS = {
+  '': { label: 'Choose…', help: '' },
+  ambient: {
+    label: 'Ambient Weather', link: 'https://ambientweather.net/account',
+    help: 'Create an API key and an application key on your Ambient Weather account page.',
+    fields: [['AMBIENT_API_KEY', 'API key', true], ['AMBIENT_APPLICATION_KEY', 'Application key', true], ['AMBIENT_MAC_ADDRESS', 'Station MAC (only if you have several)']],
+  },
+  ecowitt: {
+    label: 'Ecowitt (and Froggit, Sainlogic, Misol…)', link: 'https://www.ecowitt.net',
+    help: 'On ecowitt.net open User → Private center for the keys; the MAC is in your device list.',
+    fields: [['ECOWITT_APPLICATION_KEY', 'Application key', true], ['ECOWITT_API_KEY', 'API key', true], ['ECOWITT_MAC', 'Device MAC / IMEI']],
+  },
+  wunderground: {
+    label: 'Weather Underground (any brand that uploads to WU)', link: 'https://www.wunderground.com/member/api-keys',
+    help: 'Works with AcuRite, La Crosse, Davis, WeeWX, Meteobridge and more. Get a free API key from your WU account.',
+    fields: [['WU_API_KEY', 'API key', true], ['WU_STATION_ID', 'Station ID (e.g. KNYNEWYO123)']],
+  },
+  weatherlink: {
+    label: 'Davis WeatherLink', link: 'https://www.weatherlink.com/account',
+    help: 'On weatherlink.com choose Account → Generate v2 Key.',
+    fields: [['WEATHERLINK_API_KEY', 'API key', true], ['WEATHERLINK_API_SECRET', 'API secret', true], ['WEATHERLINK_STATION_ID', 'Station ID']],
+  },
+  tempest: {
+    label: 'WeatherFlow Tempest', link: 'https://tempestwx.com/settings/tokens',
+    help: 'Create a personal access token in the Tempest web app. The station ID is in the station’s URL.',
+    fields: [['TEMPEST_TOKEN', 'Access token', true], ['TEMPEST_STATION_ID', 'Station ID']],
+  },
+  openmeteo: { label: 'No station: forecast-model data for my location', help: 'Free, no account. Enter your latitude and longitude below.' },
+  local: { label: 'Local uploads only (no cloud)', help: 'Your station sends readings straight to this computer. Turn on the network option below.' },
+  demo: { label: 'Demo data', help: 'Generated data, for trying Vortex out.' },
+};

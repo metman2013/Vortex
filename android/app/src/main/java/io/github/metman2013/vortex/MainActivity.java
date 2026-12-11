@@ -1,7 +1,6 @@
 package io.github.metman2013.vortex;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -9,33 +8,60 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.webkit.WebResourceError;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
- * Vortex for Android: shows a Vortex dashboard full screen.
- *
- * The site address is built in (BuildConfig.VORTEX_URL) and can be changed
- * from the app: long-press the icon -> "Change site address", or from the
- * dialog shown when the site can't be reached.
+ * Vortex for Android: the dashboard, bundled in the app, with its own
+ * settings, like the desktop app. The web files live in assets/www and are
+ * served from https://appassets.androidplatform.net/. The page's
+ * js/local-backend.js polls the station's cloud API (through httpGet below)
+ * and keeps the history on the phone, so no server is needed.
  */
 public class MainActivity extends Activity {
-    static final String ACTION_CHANGE_URL = "io.github.metman2013.vortex.CHANGE_URL";
+    static final String ACTION_SETTINGS = "io.github.metman2013.vortex.SETTINGS";
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String ORIGIN = "https://" + HOST + "/";
+    private static final String DASHBOARD = ORIGIN + "index.html";
+    private static final String SETTINGS = ORIGIN + "settings.html";
     private static final String PREFS = "vortex";
-    private static final String KEY_URL = "url";
+    private static final String KEY_SETTINGS = "settings";
     private static final int BG = Color.parseColor("#0a1020");
+    private static final int MAX_BODY = 8 * 1024 * 1024;
+    private static final Map<String, String> MIME = new HashMap<>();
+    static {
+        MIME.put("html", "text/html"); MIME.put("js", "text/javascript"); MIME.put("mjs", "text/javascript");
+        MIME.put("css", "text/css"); MIME.put("json", "application/json"); MIME.put("webmanifest", "application/manifest+json");
+        MIME.put("svg", "image/svg+xml"); MIME.put("png", "image/png"); MIME.put("jpg", "image/jpeg"); MIME.put("jpeg", "image/jpeg");
+        MIME.put("webp", "image/webp"); MIME.put("gif", "image/gif"); MIME.put("ico", "image/x-icon"); MIME.put("txt", "text/plain");
+    }
 
+    private final ExecutorService http = Executors.newFixedThreadPool(3);
     private WebView web;
-    private AlertDialog dialog;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -51,7 +77,6 @@ public class MainActivity extends Activity {
             root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
-        // Keep the page clear of the status bar, navigation bar and camera cutout.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int l, t, r, b;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -70,26 +95,25 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
         s.setSupportZoom(false);
         s.setUserAgentString(s.getUserAgentString() + " VortexAndroid/" + BuildConfig.VERSION_NAME);
+        web.addJavascriptInterface(new Bridge(), "VortexAndroid");
         web.setWebViewClient(new Client());
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        applyScreenOn();
 
-        if (state != null) {
-            web.restoreState(state);
-        } else if (ACTION_CHANGE_URL.equals(getIntent().getAction()) || siteUrl().isEmpty()) {
-            askForUrl(siteUrl().isEmpty());
-        } else {
-            web.loadUrl(siteUrl());
-        }
+        if (state != null && web.restoreState(state) != null) return;
+        boolean firstRun = !prefs().contains(KEY_SETTINGS);
+        web.loadUrl(firstRun || ACTION_SETTINGS.equals(getIntent().getAction()) ? SETTINGS : DASHBOARD);
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (ACTION_CHANGE_URL.equals(intent.getAction())) askForUrl(false);
+        if (ACTION_SETTINGS.equals(intent.getAction())) web.loadUrl(SETTINGS);
     }
 
     @Override
@@ -102,17 +126,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.resumeTimers();
     }
 
     @Override
     protected void onPause() {
         web.onPause();
+        web.pauseTimers(); // no polling while Vortex isn't on screen
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
-        if (dialog != null) dialog.dismiss();
+        http.shutdownNow();
         web.destroy();
         super.onDestroy();
     }
@@ -124,97 +150,158 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
+    // ------------------------------------------------------------ settings
+
     private SharedPreferences prefs() {
         return getSharedPreferences(PREFS, MODE_PRIVATE);
     }
 
-    private String siteUrl() {
-        return prefs().getString(KEY_URL, BuildConfig.VORTEX_URL).trim();
+    private JSONObject settings() {
+        try {
+            return new JSONObject(prefs().getString(KEY_SETTINGS, "{}"));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
     }
 
-    private static String normalise(String url) {
-        url = url.trim();
-        if (url.isEmpty()) return url;
-        if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
-        Uri u = Uri.parse(url);
-        if (u.getHost() == null || u.getHost().isEmpty()) return "";
-        return u.getPath() == null || u.getPath().isEmpty() ? url + "/" : url;
+    private void applyScreenOn() {
+        JSONObject android = settings().optJSONObject("android");
+        boolean on = android != null && android.optBoolean("keepScreenOn", false);
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    private void askForUrl(boolean firstRun) {
-        if (dialog != null && dialog.isShowing()) return;
-        EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setSingleLine(true);
-        input.setHint("vortex.example.com");
-        input.setText(siteUrl());
-        FrameLayout box = new FrameLayout(this);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(input);
+    private void openDashboard() {
+        applyScreenOn();
+        web.loadUrl(DASHBOARD);
+        web.postDelayed(web::clearHistory, 500); // Back from the dashboard leaves the app
+    }
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(R.string.address_title)
-                .setMessage(R.string.address_message)
-                .setView(box)
-                .setPositiveButton(R.string.open, (d, w) -> {
-                    String url = normalise(input.getText().toString());
-                    if (url.isEmpty()) { askForUrl(firstRun); return; }
-                    prefs().edit().putString(KEY_URL, url).apply();
-                    web.clearHistory();
-                    web.loadUrl(url);
-                });
-        if (!BuildConfig.VORTEX_URL.isEmpty()) {
-            b.setNeutralButton(R.string.reset, (d, w) -> {
-                prefs().edit().remove(KEY_URL).apply();
-                web.loadUrl(BuildConfig.VORTEX_URL);
+    /** Called from the page (js/local-backend.js and settings.js). */
+    private final class Bridge {
+        @JavascriptInterface
+        public String getSettings() {
+            JSONObject s = settings();
+            JSONObject out = new JSONObject();
+            try {
+                out.put("exists", prefs().contains(KEY_SETTINGS));
+                out.put("env", s.optJSONObject("env") != null ? s.optJSONObject("env") : new JSONObject());
+                out.put("android", s.optJSONObject("android") != null ? s.optJSONObject("android") : new JSONObject());
+                out.put("version", BuildConfig.VERSION_NAME);
+            } catch (JSONException ignored) {
+                // cannot happen with these values
+            }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public void saveSettings(String json) {
+            try {
+                JSONObject in = new JSONObject(json);
+                JSONObject s = new JSONObject();
+                s.put("env", in.optJSONObject("env") != null ? in.optJSONObject("env") : new JSONObject());
+                s.put("android", in.optJSONObject("android") != null ? in.optJSONObject("android") : new JSONObject());
+                prefs().edit().putString(KEY_SETTINGS, s.toString()).apply();
+            } catch (JSONException e) {
+                return;
+            }
+            runOnUiThread(MainActivity.this::openDashboard);
+        }
+
+        @JavascriptInterface
+        public void closeSettings() {
+            runOnUiThread(MainActivity.this::openDashboard);
+        }
+
+        /** GET an https URL without the browser's CORS rules; answers window.__vortexHttp(id, status, body, type). */
+        @JavascriptInterface
+        public void httpGet(String id, String url, String headersJson) {
+            http.execute(() -> {
+                int status;
+                String body, type = "application/json";
+                HttpURLConnection c = null;
+                try {
+                    URL u = new URL(url);
+                    if (!"https".equals(u.getProtocol())) throw new IOException("https only");
+                    c = (HttpURLConnection) u.openConnection();
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(15000);
+                    c.setInstanceFollowRedirects(true);
+                    c.setRequestProperty("User-Agent", "Vortex-Weather-Android/" + BuildConfig.VERSION_NAME + " (+https://github.com/metman2013/Vortex)");
+                    JSONObject h = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
+                    for (Iterator<String> it = h.keys(); it.hasNext(); ) {
+                        String k = it.next();
+                        if (!k.equalsIgnoreCase("user-agent") && !k.equalsIgnoreCase("host")) c.setRequestProperty(k, h.optString(k));
+                    }
+                    status = c.getResponseCode();
+                    if (c.getContentType() != null) type = c.getContentType();
+                    InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                    body = in == null ? "" : read(in);
+                } catch (Exception e) {
+                    status = 0;
+                    body = e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : "");
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                String js = "window.__vortexHttp && window.__vortexHttp(" + JSONObject.quote(id) + "," + status + ","
+                        + JSONObject.quote(body) + "," + JSONObject.quote(type) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
             });
         }
-        if (firstRun) b.setCancelable(false);
-        else b.setNegativeButton(android.R.string.cancel, null);
-        dialog = b.show();
     }
 
-    private void showError(String detail) {
-        if (isFinishing() || (dialog != null && dialog.isShowing())) return;
-        dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.error_title)
-                .setMessage(getString(R.string.error_message, siteUrl(), detail))
-                .setPositiveButton(R.string.retry, (d, w) -> web.reload())
-                .setNeutralButton(R.string.change_address, (d, w) -> askForUrl(false))
-                .show();
+    private static String read(InputStream in) throws IOException {
+        try (InputStream s = in; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[16384];
+            int n, total = 0;
+            while ((n = s.read(buf)) > 0) {
+                total += n;
+                if (total > MAX_BODY) throw new IOException("response too large");
+                out.write(buf, 0, n);
+            }
+            return out.toString(StandardCharsets.UTF_8.name());
+        }
     }
+
+    // ------------------------------------------------------------ web view
 
     private final class Client extends WebViewClient {
         @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            Uri u = req.getUrl();
+            if (!HOST.equals(u.getHost())) return null; // everything else: the network as usual
+            String path = u.getPath() == null || u.getPath().equals("/") ? "/index.html" : u.getPath();
+            if (path.contains("..")) return notFound();
+            String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase();
+            String mime = MIME.containsKey(ext) ? MIME.get(ext) : "application/octet-stream";
+            try {
+                InputStream in = getAssets().open("www" + path);
+                WebResourceResponse res = new WebResourceResponse(mime, "UTF-8", in);
+                Map<String, String> h = new HashMap<>();
+                h.put("Cache-Control", "no-cache");
+                res.setResponseHeaders(h);
+                return res;
+            } catch (IOException e) {
+                return notFound();
+            }
+        }
+
+        private WebResourceResponse notFound() {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", new HashMap<>(),
+                    new java.io.ByteArrayInputStream(new byte[0]));
+        }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             Uri u = req.getUrl();
-            Uri site = Uri.parse(siteUrl());
-            String scheme = u.getScheme() == null ? "" : u.getScheme();
-            String host = u.getHost() == null ? "" : u.getHost();
-            String current = view.getUrl() == null ? "" : String.valueOf(Uri.parse(view.getUrl()).getHost());
-            // Stay in the app for the site itself, including redirects
-            // (e.g. owner.github.io -> a custom domain).
-            boolean sameSite = scheme.startsWith("http")
-                    && (req.isRedirect() || host.equalsIgnoreCase(site.getHost()) || host.equalsIgnoreCase(current));
-            if (sameSite) return false;
-            // Links to other sites (radar credits, NWS, etc.) open in the browser.
+            if (HOST.equals(u.getHost())) return false;
+            // Links to other sites (radar credits, account pages, NWS) open in the browser.
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, u));
             } catch (ActivityNotFoundException ignored) {
                 // nothing can open it
             }
             return true;
-        }
-
-        @Override
-        public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-            if (req.isForMainFrame()) showError(String.valueOf(err.getDescription()));
-        }
-
-        @Override
-        public void onReceivedHttpError(WebView view, WebResourceRequest req, android.webkit.WebResourceResponse res) {
-            if (req.isForMainFrame() && res.getStatusCode() >= 400) showError("HTTP " + res.getStatusCode());
         }
     }
 }
