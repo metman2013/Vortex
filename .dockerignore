@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+data
+data-demo
+web/api
+*.md
+deploy
+test
+.env

@@ -1,0 +1,18 @@
+# Quick start:
+#   cp .env.example .env   # add your keys / station details
+#   docker compose up -d
+#   open http://<host>:8080
+services:
+  vortex:
+    image: ghcr.io/metman2013/vortex:latest
+    build: .
+    container_name: vortex
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${VORTEX_PORT:-8080}:8080"
+    volumes:
+      - vortex-data:/data
+
+volumes:
+  vortex-data:

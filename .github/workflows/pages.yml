@@ -1,0 +1,95 @@
+# Publishes the dashboard to GitHub Pages with a fresh snapshot of your
+# station's data every ~10 minutes. Ambient keys stay in repository secrets
+# and never reach the browser.
+#
+# Setup (Settings of your repo / fork):
+#   Pages      -> Source: "GitHub Actions"; Custom domain: e.g. weather.example.com
+#   Secrets    -> AMBIENT_API_KEY, AMBIENT_APPLICATION_KEY (optional AMBIENT_MAC_ADDRESS)
+#   Variables  -> optional: STATION_NAME, STATION_TAGLINE, LATITUDE, LONGITUDE, TIMEZONE,
+#                 UNITS, RADAR_PROVIDER, RADAR_ZOOM, THEME, FOOTER_LINKS, PAGES_CNAME,
+#                 REMOTE_API_URL (serve live data from your own Vortex server instead)
+# With no keys set, the site is published with demo data.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYS: ${{ secrets.AMBIENT_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare site
+        run: |
+          rm -rf _site && cp -r web _site
+          rm -rf _site/api
+          if [ -n "${PAGES_CNAME}" ]; then echo "${PAGES_CNAME}" > _site/CNAME; fi
+          if [ -n "${REMOTE_API_URL}" ]; then
+            printf 'window.VORTEX_ENV = { apiBase: %s };\n' "$(node -p 'JSON.stringify(process.env.REMOTE_API_URL)')" > _site/env.js
+            echo "Site will read live data from ${REMOTE_API_URL}"
+          fi
+        env:
+          PAGES_CNAME: ${{ vars.PAGES_CNAME }}
+          REMOTE_API_URL: ${{ vars.REMOTE_API_URL }}
+
+      - name: Station snapshot
+        if: ${{ env.HAS_KEYS == 'true' }}
+        run: node scripts/snapshot.js _site
+        env:
+          AMBIENT_API_KEY: ${{ secrets.AMBIENT_API_KEY }}
+          AMBIENT_APPLICATION_KEY: ${{ secrets.AMBIENT_APPLICATION_KEY }}
+          AMBIENT_MAC_ADDRESS: ${{ secrets.AMBIENT_MAC_ADDRESS }}
+          STATION_NAME: ${{ vars.STATION_NAME }}
+          STATION_TAGLINE: ${{ vars.STATION_TAGLINE }}
+          LATITUDE: ${{ vars.LATITUDE }}
+          LONGITUDE: ${{ vars.LONGITUDE }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
+          UNITS: ${{ vars.UNITS }}
+          RADAR_PROVIDER: ${{ vars.RADAR_PROVIDER }}
+          RADAR_ZOOM: ${{ vars.RADAR_ZOOM }}
+          THEME: ${{ vars.THEME }}
+          FOOTER_LINKS: ${{ vars.FOOTER_LINKS }}
+          VORTEX_VERSION: ${{ github.sha }}
+
+      - name: Demo data (no keys configured)
+        if: ${{ env.HAS_KEYS != 'true' }}
+        run: node scripts/demo-data.js _site
+        env:
+          STATION_NAME: ${{ vars.STATION_NAME }}
+          LATITUDE: ${{ vars.LATITUDE }}
+          LONGITUDE: ${{ vars.LONGITUDE }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

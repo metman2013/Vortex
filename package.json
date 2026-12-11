@@ -1,0 +1,15 @@
+{
+  "name": "vortex-weather",
+  "version": "1.0.0",
+  "description": "Ambient weather dashboard for Ambient Weather stations: Docker, Linux VM or GitHub Pages",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/index.js",
+    "demo": "DATA_SOURCE=demo DATA_DIR=./data-demo node server/index.js",
+    "snapshot": "node scripts/snapshot.js web",
+    "test": "node --test test/*.test.js"
+  }
+}

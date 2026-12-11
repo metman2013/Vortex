@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Vortex installer for Linux hosts, VMs and LXC containers.
+#
+#   curl -fsSL https://raw.githubusercontent.com/metman2013/Vortex/main/deploy/install.sh | sudo bash
+#   curl -fsSL .../install.sh | sudo bash -s -- --docker      # run in Docker instead
+#
+# Options:
+#   --native     (default) install Node.js + a systemd service in /opt/vortex
+#   --docker     install Docker if needed and run the container with compose
+#   --demo       start with demo data (switch to your station later in the env file)
+#   --port N     port to listen on (default 8080)
+#   --ref REF    git branch/tag to install (default main)
+#   --uninstall  remove the native install (keeps /etc/vortex and /var/lib/vortex)
+set -euo pipefail
+
+MODE=native PORT=8080 REF=main DEMO=0 REPO="${VORTEX_REPO:-https://github.com/metman2013/Vortex}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --native) MODE=native ;;
+    --docker) MODE=docker ;;
+    --demo) DEMO=1 ;;
+    --port) PORT="$2"; shift ;;
+    --ref) REF="$2"; shift ;;
+    --uninstall) MODE=uninstall ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+die() { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "run as root (sudo)"
+
+pkg_install() {
+  if command -v apt-get >/dev/null; then apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@"
+  elif command -v dnf >/dev/null; then dnf install -y -q "$@"
+  elif command -v apk >/dev/null; then apk add --no-cache "$@"
+  elif command -v pacman >/dev/null; then pacman -Sy --noconfirm "$@"
+  else die "no supported package manager; install $* yourself"; fi
+}
+
+fetch_source() {
+  local dest="$1"
+  command -v git >/dev/null || pkg_install git
+  if [ -d "$dest/.git" ]; then
+    git -C "$dest" fetch -q --depth 1 origin "$REF" && git -C "$dest" reset -q --hard FETCH_HEAD
+  else
+    rm -rf "$dest"; git clone -q --depth 1 --branch "$REF" "$REPO" "$dest"
+  fi
+}
+
+write_env() {
+  local file="$1" src="$2"
+  if [ ! -f "$file" ]; then
+    install -m 600 "$src" "$file"
+    sed -i "s/^VORTEX_PORT=.*/VORTEX_PORT=$PORT/" "$file"
+    grep -q '^PORT=' "$file" || echo "PORT=$PORT" >> "$file"
+    [ "$DEMO" = 1 ] && sed -i 's/^DATA_SOURCE=.*/DATA_SOURCE=demo/' "$file"
+    say "Created $file: add your Ambient Weather keys / station details there"
+  else
+    say "Keeping existing $file"
+  fi
+}
+
+ip_addr() { hostname -I 2>/dev/null | awk '{print $1}' || echo localhost; }
+
+case "$MODE" in
+  native)
+    if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 18 ]; then
+      say "Installing Node.js"
+      pkg_install nodejs
+      [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 18 ] || die "Node.js 18+ required; install it from https://nodejs.org and re-run"
+    fi
+    say "Fetching Vortex ($REF)"
+    fetch_source /opt/vortex
+    id vortex >/dev/null 2>&1 || useradd --system --home /var/lib/vortex --shell /usr/sbin/nologin vortex
+    install -d -o vortex -g vortex /var/lib/vortex
+    install -d -m 755 /etc/vortex
+    write_env /etc/vortex/vortex.env /opt/vortex/.env.example
+    chown root:vortex /etc/vortex/vortex.env; chmod 640 /etc/vortex/vortex.env
+    install -m 644 /opt/vortex/deploy/vortex.service /etc/systemd/system/vortex.service
+    systemctl daemon-reload
+    systemctl enable --now vortex
+    systemctl restart vortex
+    say "Vortex is running: http://$(ip_addr):$PORT"
+    say "Edit /etc/vortex/vortex.env, then: sudo systemctl restart vortex"
+    say "Station upload URL (local mode): http://$(ip_addr):$PORT/data/report/"
+    ;;
+  docker)
+    if ! command -v docker >/dev/null; then
+      say "Installing Docker"
+      if command -v apt-get >/dev/null; then pkg_install docker.io docker-compose-v2 || pkg_install docker.io docker-compose-plugin
+      else pkg_install docker docker-compose; fi
+      systemctl enable --now docker
+    fi
+    say "Fetching Vortex ($REF)"
+    fetch_source /opt/vortex
+    write_env /opt/vortex/.env /opt/vortex/.env.example
+    cd /opt/vortex
+    docker compose pull -q 2>/dev/null || true
+    docker compose up -d
+    say "Vortex is running: http://$(ip_addr):$PORT"
+    say "Edit /opt/vortex/.env, then: cd /opt/vortex && sudo docker compose up -d"
+    ;;
+  uninstall)
+    systemctl disable --now vortex 2>/dev/null || true
+    rm -f /etc/systemd/system/vortex.service; systemctl daemon-reload
+    rm -rf /opt/vortex
+    say "Removed. Config (/etc/vortex) and history (/var/lib/vortex) were kept."
+    ;;
+esac

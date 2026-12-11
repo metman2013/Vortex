@@ -1,0 +1,31 @@
+#cloud-config
+# Vortex appliance VM. Works with Proxmox, libvirt/virt-manager, Multipass,
+# LXD, or any cloud that accepts cloud-init user-data on Ubuntu/Debian.
+#
+#   multipass launch --name vortex --cloud-init deploy/cloud-init.yaml
+#
+# Fill in the values under write_files before booting (or edit
+# /etc/vortex/vortex.env on the VM afterwards and run: systemctl restart vortex).
+
+package_update: true
+packages: [git, nodejs, curl]
+
+write_files:
+  - path: /etc/vortex/vortex.env
+    permissions: "0640"
+    content: |
+      DATA_SOURCE=ambient
+      AMBIENT_API_KEY=
+      AMBIENT_APPLICATION_KEY=
+      AMBIENT_MAC_ADDRESS=
+      STATION_NAME=
+      LATITUDE=
+      LONGITUDE=
+      TIMEZONE=
+      UNITS=imperial
+      RADAR_PROVIDER=rainviewer
+      PORT=8080
+
+runcmd:
+  - curl -fsSL https://raw.githubusercontent.com/metman2013/Vortex/main/deploy/install.sh -o /root/vortex-install.sh
+  - bash /root/vortex-install.sh --native
