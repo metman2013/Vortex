@@ -1,8 +1,8 @@
-// Vortex for Android: a full-screen window onto your Vortex site.
+// Vortex for Android: the dashboard bundled in an app with its own settings,
+// like the desktop app. No server needed: the page polls your station's
+// cloud API itself (android/web/js/local-backend.js, using server/providers).
 //
 // Gradle properties (set by .github/workflows/android.yml):
-//   vortexUrl          site the app opens, e.g. https://vortex.example.com/
-//                      (blank: the app asks for it on first launch)
 //   vortexVersion      versionName, e.g. 1.2.3
 //   vortexVersionCode  versionCode, e.g. 10203
 // Signing (release): environment ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD,
@@ -12,11 +12,27 @@ plugins {
 }
 
 def prop = { String name, String fallback -> (project.findProperty(name) ?: fallback).toString().trim() }
-def siteUrl = prop('vortexUrl', '')
-if (siteUrl && !(siteUrl ==~ /https?:\/\/[A-Za-z0-9.\-:\[\]]+(\/[A-Za-z0-9._~\/%\-]*)?/)) {
-    throw new GradleException("vortexUrl doesn't look like a web address: ${siteUrl}")
-}
 def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
+def repo = rootProject.file('..')
+def assetsOut = layout.buildDirectory.dir('generated/vortex-assets').get().asFile
+
+// Copies the web app into assets/www. Android-only files (android/web) win
+// over the shared ones, e.g. env.js.
+def vortexAssets = tasks.register('vortexAssets', Sync) {
+    into new File(assetsOut, 'www')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(rootProject.file('web'))
+    from(new File(repo, 'web')) {
+        exclude 'api/**', 'sw.js', 'env.js', 'backgrounds/*.md'
+    }
+    from(new File(repo, 'server')) {
+        into 'server'
+        include 'lib/config.js', 'lib/convert.js', 'lib/demo.js', 'lib/http.js', 'lib/normalize.js', 'providers/**'
+    }
+    from(new File(repo, 'desktop')) {
+        include 'settings.css', 'settings-providers.js'
+    }
+}
 
 android {
     namespace 'io.github.metman2013.vortex'
@@ -28,7 +44,10 @@ android {
         targetSdk 35
         versionCode prop('vortexVersionCode', '1').toInteger()
         versionName prop('vortexVersion', '0.0.0-dev')
-        buildConfigField 'String', 'VORTEX_URL', "\"${siteUrl}\""
+    }
+
+    sourceSets {
+        main.assets.srcDir assetsOut
     }
 
     buildFeatures {
@@ -58,3 +77,5 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+tasks.named('preBuild') { dependsOn vortexAssets }
