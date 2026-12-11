@@ -88,7 +88,8 @@ on `main` never changes the public site by accident:
 **Draft a new release** → **Choose a tag** → type a new version such as
 `v1.0.0` → **Create new tag** → target `main` → **Generate release notes** →
 **Publish release**. The same tag also builds the desktop app installers and
-attaches them to the release.
+attaches them to the release. Or: **Actions → Release → Run workflow** with
+the version, which does all of this in one step.
 
 To try a branch or tag on the live site without releasing it: **Actions →
 Pages → Run workflow** and enter it in *Branch or tag to publish*. The next

@@ -1,0 +1,84 @@
+# One-click release: Actions -> Release -> Run workflow -> enter a version.
+#
+# Creates the vX.Y.Z tag on main and publishes a GitHub Release with
+# generated notes, then starts everything a release ships:
+#   Docker      ghcr.io/<owner>/vortex :latest, :X.Y.Z, :X.Y
+#   Desktop app installers attached to the release
+#   Pages       the site switches to the release's code
+#
+# A tag or release made with the workflow's own token does not trigger other
+# workflows (GitHub's rule), so this one starts each of them on the new tag.
+# Publishing a release by hand from the Releases page still works as before.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.0.0 or v1.0.0"
+        required: true
+
+permissions:
+  contents: write # create the tag and release
+  actions: write  # start the Docker, Desktop and Pages workflows
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the version
+        id: v
+        run: |
+          v="${INPUT_VERSION#v}"
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$INPUT_VERSION' is not a version like 1.2.3"
+            exit 1
+          fi
+          tag="v$v"
+          if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::$tag already exists; pick a higher version"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$v" == *-* ]]; then echo "pre=--prerelease" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Publish the release
+        run: |
+          sha=$(gh api "repos/$REPO/commits/$DEFAULT_BRANCH" --jq .sha)
+          echo "Releasing $TAG at $DEFAULT_BRANCH ($sha)"
+          gh release create "$TAG" --repo "$REPO" --target "$sha" \
+            --title "Vortex ${TAG#v}" --generate-notes $PRE
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          PRE: ${{ steps.v.outputs.pre }}
+
+      - name: Build Docker image and desktop app
+        run: |
+          gh workflow run docker.yml  --repo "$REPO" --ref "$TAG"
+          gh workflow run desktop.yml --repo "$REPO" --ref "$TAG"
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+
+      - name: Update the Pages site
+        run: gh workflow run pages.yml --repo "$REPO" --ref "$DEFAULT_BRANCH" -f ref="$TAG"
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+
+      - name: Summary
+        run: |
+          {
+            echo "### Released $TAG"
+            echo "- Release: https://github.com/$REPO/releases/tag/$TAG"
+            echo "- Started: Docker, Desktop app, Pages (see the Actions tab)"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          TAG: ${{ steps.v.outputs.tag }}

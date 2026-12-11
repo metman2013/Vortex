@@ -27,7 +27,9 @@ under **Artifacts** (a zip):
 While the repository is private, you need to be signed in to GitHub with
 access to it to download these.
 
-To publish a Release for others: `git tag v1.0.0 && git push origin v1.0.0`.
+To publish a Release for others: **Actions → Release → Run workflow** with
+the version (e.g. `1.0.0`), or publish one from the **Releases** page. (Pushing
+a bare tag builds the installers but doesn't update the Pages site.)
 
 ## 2. Install
 

@@ -37,5 +37,11 @@ Pushing to `main` only builds test versions. Publishing a **GitHub Release**
 **Generate release notes** → **Publish release**. Use a higher number each
 time (`v1.0.1` for fixes, `v1.1.0` for new features).
 
+**Or in one click:** **Actions** → **Release** → **Run workflow** → enter the
+version (e.g. `1.0.0`). It tags `main`, publishes the release with generated
+notes and starts the Docker, desktop app and Pages builds. This also works
+where you can't create releases yourself, such as a phone or an automated
+session that may only start workflows.
+
 Docker and VM installs update when *you* pull or re-run the installer; they
 never update themselves behind your back.
