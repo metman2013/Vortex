@@ -75,7 +75,7 @@ Installer options (add after `bash` / `install.sh`):
 | `--demo` | start with demo data so you can see it working first |
 | `--port 8081` | use another port |
 | `--docker` | run it in Docker instead of as a service (installs Docker on Ubuntu/Fedora) |
-| `--ref <branch-or-tag>` | install a specific version (public repo / one-line install only) |
+| `--ref <branch-or-tag>` | install a specific version instead of the latest release, e.g. `--ref v1.0.0` or `--ref main` (public repo / one-line install only) |
 | `--uninstall` | remove it (keeps settings and history) |
 
 ## 3. Connect your station
@@ -123,7 +123,7 @@ If the VM has a firewall, allow the port: `sudo ufw allow 8080/tcp`.
 | Live log | `journalctl -u vortex -f` |
 | Health check | `curl -s localhost:8080/healthz` |
 | Change settings | edit `/etc/vortex/vortex.env`, then `sudo systemctl restart vortex` |
-| Update (public repo) | run the same one-line install again |
+| Update (public repo) | run the same one-line install again (moves to the latest release) |
 | Update (private repo) | `cd ~/Vortex && git pull && sudo bash deploy/install.sh` |
 | Custom background photos | copy them to `/var/lib/vortex/backgrounds/` ([naming](../web/backgrounds/README.md)) |
 | Uninstall | `sudo bash deploy/install.sh --uninstall` |

@@ -19,3 +19,23 @@ brand needs and where to get them. Every setting is explained in
 [`.env.example`](../.env.example).
 
 Not sure yet? Every option can run with demo data first (`DATA_SOURCE=demo`).
+
+## Releases: one step updates everything
+
+Pushing to `main` only builds test versions. Publishing a **GitHub Release**
+(a tag like `v1.0.0`) is what ships a new version everywhere at once:
+
+| Install | What a release does |
+| --- | --- |
+| GitHub Pages | the site switches to the release's code within a couple of minutes |
+| Docker / Portainer | `:latest` (and `:1.0.0`) are published; `docker compose pull && docker compose up -d` or *Re-pull image* in Portainer picks it up |
+| Linux VM | re-running the installer installs the latest release |
+| Desktop app | Windows, macOS and Linux installers are built and attached to the release |
+
+**To release:** repository page → **Releases** → **Draft a new release** →
+**Choose a tag** → type the new version (e.g. `v1.0.0`) → **Create new tag** →
+**Generate release notes** → **Publish release**. Use a higher number each
+time (`v1.0.1` for fixes, `v1.1.0` for new features).
+
+Docker and VM installs update when *you* pull or re-run the installer; they
+never update themselves behind your back.

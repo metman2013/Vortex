@@ -1,5 +1,7 @@
 # Builds the container for amd64 + arm64 (Raspberry Pi) and publishes it to
 # GitHub Container Registry as ghcr.io/<owner>/vortex.
+#   :latest / :1.2.3 / :1.2  published releases (v1.2.3 tags)
+#   :edge                    the newest commit on main
 name: Docker
 
 on:
@@ -44,8 +46,12 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/vortex
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            # :latest and :X.Y.Z only move when a release (vX.Y.Z tag) is published;
+            # every push to main is published as :edge for testing.
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=edge,branch=main
             type=sha,format=short
       - uses: docker/build-push-action@v6
         with:

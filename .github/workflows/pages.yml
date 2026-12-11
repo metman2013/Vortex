@@ -2,8 +2,13 @@
 # station's data every ~10 minutes. Ambient keys stay in repository secrets
 # and never reach the browser.
 #
+# Release-based: the site runs the code of the latest published GitHub
+# Release. Publishing a Release updates the site; pushes to main don't.
+# The scheduled data refresh always uses the latest release's code (or main,
+# until the first release exists). "Run workflow" can publish any branch/tag.
+#
 # Setup (Settings of your repo / fork):
-#   Pages      -> Source: "GitHub Actions"; Custom domain: e.g. weather.example.com
+#   Pages      -> Source: "GitHub Actions"; Custom domain: e.g. vortex.example.com
 #   Secrets    -> the keys for your station's provider, e.g. AMBIENT_API_KEY + AMBIENT_APPLICATION_KEY
 #                 (or ECOWITT_*, WU_*, WEATHERLINK_*, TEMPEST_*; see .env.example)
 #   Variables  -> optional: DATA_SOURCE, STATION_NAME, STATION_TAGLINE, LATITUDE, LONGITUDE, TIMEZONE,
@@ -15,11 +20,16 @@
 name: Pages
 
 on:
-  push:
-    branches: [main]
+  release:
+    types: [published]
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or tag to publish (blank = latest release)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -28,13 +38,49 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false # never interrupt a deployment half-way
 
 jobs:
+  # The github-pages environment only accepts deployments from the default
+  # branch, so a release (which runs on its tag) hands off to a normal run on
+  # main, which then publishes that release.
+  on-release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Publish this release
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}" -f ref="$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
+      - name: Choose the code to publish
+        id: pick
+        run: |
+          ref="$INPUT_REF"
+          if [ -z "$ref" ]; then
+            ref=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          fi
+          if [ -z "$ref" ]; then
+            ref="$DEFAULT_BRANCH"
+            echo "::notice::No release published yet; publishing $ref"
+          fi
+          echo "Publishing $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_REF: ${{ inputs.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pick.outputs.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -82,7 +128,7 @@ jobs:
           BACKGROUND: ${{ vars.BACKGROUND }}
           SKY_DATA: ${{ vars.SKY_DATA }}
           FOOTER_LINKS: ${{ vars.FOOTER_LINKS }}
-          VORTEX_VERSION: ${{ github.sha }}
+          VORTEX_VERSION: ${{ steps.pick.outputs.ref }}
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

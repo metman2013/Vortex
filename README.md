@@ -92,7 +92,8 @@ curl -fsSL https://raw.githubusercontent.com/metman2013/Vortex/main/deploy/insta
 
 **GitHub Pages** ([guide](docs/install-github-pages.md)): Settings → Pages → Source
 *GitHub Actions*, add your station's keys as Actions secrets, run the **Pages**
-workflow, then point a `CNAME` (e.g. `weather` → `<user>.github.io`) at it.
+workflow, then point a `CNAME` (e.g. `vortex` → `<user>.github.io`) at it.
+The site runs your latest GitHub **Release**; the data refreshes every ~10 minutes.
 
 **Desktop app** ([guide](docs/install-desktop.md)): run the **Desktop app**
 workflow (or download a Release) and install `Vortex-Weather-…-win-x64.exe`.

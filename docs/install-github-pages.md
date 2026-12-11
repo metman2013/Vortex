@@ -1,7 +1,7 @@
 # Publish on GitHub Pages (with your own domain)
 
 Puts your dashboard on the web for free, for example at
-**https://weather.kd2yfy.net**, with no server of your own. A GitHub Actions
+**https://vortex.kd2yfy.net**, with no server of your own. A GitHub Actions
 job fetches your station's data about every 10 minutes and publishes it with
 the site. Your API keys stay in GitHub's encrypted secrets; visitors only
 ever get the weather readings.
@@ -62,7 +62,7 @@ Same page, **Variables tab → New repository variable**. All optional:
 | `BACKGROUND` | `weather`, `temperature`, `minimal` | default background |
 | `RADAR_PROVIDER` | `rainviewer` or `nexrad` | radar source |
 | `FOOTER_LINKS` | `QRZ\|https://www.qrz.com/db/KD2YFY` | extra footer links, comma-separated `Label\|URL` |
-| `PAGES_CNAME` | `weather.kd2yfy.net` | your custom domain (see step 5) |
+| `PAGES_CNAME` | `vortex.kd2yfy.net` | your custom domain (see step 5) |
 
 ## 4. Publish
 
@@ -70,24 +70,46 @@ Same page, **Variables tab → New repository variable**. All optional:
 a minute the run shows the site address. With no keys set it publishes demo
 data, which is a good first test.
 
-From then on it republishes every ~10 minutes and on every push to `main`.
+From then on the weather data refreshes every ~10 minutes by itself.
 
-## 5. Use your own domain (weather.kd2yfy.net)
+### Releases control what's live
+
+The site runs the code of your **latest GitHub Release**, so work in progress
+on `main` never changes the public site by accident:
+
+| What happens | What the site shows |
+| --- | --- |
+| You publish a Release (e.g. `v1.1.0`) | that release's code, within a couple of minutes |
+| Every ~10 minutes | fresh weather data, still on the latest release's code |
+| You push to `main` | nothing changes on the site |
+| No release exists yet | the code on `main` (so a new site works straight away) |
+
+**To publish a release:** repository page → **Releases** (right-hand side) →
+**Draft a new release** → **Choose a tag** → type a new version such as
+`v1.0.0` → **Create new tag** → target `main` → **Generate release notes** →
+**Publish release**. The same tag also builds the desktop app installers and
+attaches them to the release.
+
+To try a branch or tag on the live site without releasing it: **Actions →
+Pages → Run workflow** and enter it in *Branch or tag to publish*. The next
+scheduled refresh switches back to the latest release.
+
+## 5. Use your own domain (vortex.kd2yfy.net)
 
 1. **DNS:** at the DNS provider for `kd2yfy.net`, add a record:
 
    | Type | Name / Host | Value / Target |
    | --- | --- | --- |
-   | `CNAME` | `weather` | `metman2013.github.io` |
+   | `CNAME` | `vortex` | `metman2013.github.io` |
 
    If the domain is on Cloudflare, set the record to **DNS only** (grey cloud)
    so GitHub can issue the HTTPS certificate.
-2. **GitHub:** Settings → Pages → **Custom domain** → `weather.kd2yfy.net` → Save.
+2. **GitHub:** Settings → Pages → **Custom domain** → `vortex.kd2yfy.net` → Save.
    Wait for the DNS check to pass (minutes to an hour).
 3. Tick **Enforce HTTPS** once it's offered.
 4. Recommended: verify the domain for your account (your profile **Settings →
-   Pages → Add a domain**) so nobody else can claim `weather.kd2yfy.net` on GitHub.
-5. Optionally set the `PAGES_CNAME` variable to `weather.kd2yfy.net`.
+   Pages → Add a domain**, enter `kd2yfy.net`) so nobody else can claim subdomains of `kd2yfy.net` on GitHub.
+5. Optionally set the `PAGES_CNAME` variable to `vortex.kd2yfy.net`.
 
 ## 6. Custom background photos (optional)
 
@@ -96,6 +118,8 @@ Commit photos named after a weather scene (`rain.jpg`, `clear-night.jpg`,
 [naming guide](../web/backgrounds/README.md). They're published on the next run.
 
 ## Change how often it refreshes
+
+The schedule is read from `main`, so commit this change to `main` (no release needed).
 
 Edit `.github/workflows/pages.yml`:
 
@@ -116,9 +140,9 @@ snapshots:
 
 1. Expose your server over **HTTPS**, e.g. a Cloudflare Tunnel or a reverse
    proxy such as Caddy or Nginx Proxy Manager, at something like
-   `https://weather-api.kd2yfy.net`.
-2. On the server set `CORS_ORIGIN=https://weather.kd2yfy.net` and restart it.
-3. Add the repository variable `REMOTE_API_URL` = `https://weather-api.kd2yfy.net/api/`.
+   `https://vortex-api.kd2yfy.net`.
+2. On the server set `CORS_ORIGIN=https://vortex.kd2yfy.net` and restart it.
+3. Add the repository variable `REMOTE_API_URL` = `https://vortex-api.kd2yfy.net/api/`.
 4. Run the Pages workflow again.
 
 ## Troubleshooting

@@ -12,8 +12,15 @@ restarting automatically, with history kept in a Docker volume.
 
 ## About the image
 
-The Docker workflow publishes `ghcr.io/metman2013/vortex:latest` each time
-`main` changes. While the repository is **private**, that image is private too,
+The Docker workflow publishes `ghcr.io/metman2013/vortex` with these tags:
+
+| Tag | Is |
+| --- | --- |
+| `latest` | the newest **release** (what the compose files use) |
+| `1.2.3`, `1.2` | a specific release, if you want to pin one (`VORTEX_TAG=1.2.3` in Portainer) |
+| `edge` | the newest commit on `main`, for testing; may be unfinished |
+
+So `docker compose pull` only picks up something new after a release. While the repository is **private**, that image is private too,
 so you have three choices:
 
 1. **Build it yourself** from a clone (Option A does this automatically). Nothing else is needed.

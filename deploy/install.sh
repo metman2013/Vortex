@@ -12,11 +12,11 @@
 #   --docker     install Docker if needed and run the container with compose
 #   --demo       start with demo data (switch to your station later in the env file)
 #   --port N     port to listen on (default 8080)
-#   --ref REF    git branch/tag to install (default main)
+#   --ref REF    git branch/tag to install (default: the latest release, or main if none)
 #   --uninstall  remove the native install (keeps /etc/vortex and /var/lib/vortex)
 set -euo pipefail
 
-MODE=native PORT=8080 REF=main DEMO=0 REPO="${VORTEX_REPO:-https://github.com/metman2013/Vortex}"
+MODE=native PORT=8080 REF= DEMO=0 REPO="${VORTEX_REPO:-https://github.com/metman2013/Vortex}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --native) MODE=native ;;
@@ -59,6 +59,12 @@ fetch_source() {
     return
   fi
   command -v git >/dev/null || pkg_install git
+  if [ -z "$REF" ]; then
+    # Newest release tag (vX.Y.Z); main if nothing has been released yet.
+    REF="$(git ls-remote --tags --refs "$REPO" 'v*' 2>/dev/null | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -n1 || true)"
+    REF="${REF:-main}"
+  fi
+  say "Fetching Vortex ($REF)"
   if [ -d "$dest/.git" ]; then
     git -C "$dest" fetch -q --depth 1 origin "$REF" && git -C "$dest" reset -q --hard FETCH_HEAD
   else
@@ -88,7 +94,6 @@ case "$MODE" in
       pkg_install nodejs
       [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 18 ] || die "Node.js 18+ required; install it from https://nodejs.org and re-run"
     fi
-    say "Fetching Vortex ($REF)"
     fetch_source /opt/vortex
     id vortex >/dev/null 2>&1 || useradd --system --home /var/lib/vortex --shell /usr/sbin/nologin vortex
     install -d -o vortex -g vortex /var/lib/vortex
@@ -110,7 +115,6 @@ case "$MODE" in
       else pkg_install docker docker-compose; fi
       systemctl enable --now docker
     fi
-    say "Fetching Vortex ($REF)"
     fetch_source /opt/vortex
     write_env /opt/vortex/.env /opt/vortex/.env.example
     cd /opt/vortex
