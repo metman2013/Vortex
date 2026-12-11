@@ -1,0 +1,133 @@
+# Install the desktop app (Windows, macOS, Linux)
+
+The desktop app is Vortex in a normal app window. The whole server runs
+inside it, so there is nothing else to install: no Docker, no Node.js.
+
+**You'll end up with:** a *Vortex Weather* app in the Start menu, a tray icon
+showing the current temperature, and (if you want) your PC receiving uploads
+straight from your station.
+
+## 1. Get the installer
+
+The installers are built by GitHub Actions.
+
+**From a Release** (after a version tag has been pushed): open the
+repository's **Releases** page and download the file for your system.
+
+**From the latest build:** **Actions tab → Desktop app → Run workflow**.
+When the run finishes (about 5–10 minutes), open it and download the artifact
+under **Artifacts** (a zip):
+
+| Artifact | Contains |
+| --- | --- |
+| `vortex-Windows` | `Vortex-Weather-<version>-win-x64.exe` (installer) and `Vortex-Weather-<version>-portable.exe` (runs without installing) |
+| `vortex-macOS` | `Vortex-Weather-<version>-mac-arm64.dmg` (Apple Silicon) |
+| `vortex-Linux` | `Vortex-Weather-<version>-linux-x86_64.AppImage` |
+
+While the repository is private, you need to be signed in to GitHub with
+access to it to download these.
+
+To publish a Release for others: `git tag v1.0.0 && git push origin v1.0.0`.
+
+## 2. Install
+
+### Windows
+
+1. Run `Vortex-Weather-…-win-x64.exe`.
+2. Windows SmartScreen says **"Windows protected your PC"** because the app
+   isn't code-signed. Click **More info → Run anyway**.
+3. Choose where to install (per-user, no admin needed) and finish. A desktop
+   shortcut and Start-menu entry are created.
+
+Prefer not to install? Run `Vortex-Weather-…-portable.exe` from anywhere,
+including a USB stick. Settings are still saved for your Windows user.
+
+### macOS
+
+Open the `.dmg` and drag **Vortex Weather** to Applications. The first time,
+**right-click the app → Open → Open** (it isn't notarised). If macOS still
+blocks it: System Settings → Privacy & Security → **Open Anyway**.
+
+### Linux
+
+```bash
+chmod +x Vortex-Weather-*.AppImage
+./Vortex-Weather-*.AppImage
+```
+
+## 3. First run
+
+The dashboard opens with **demo data**, and the **Settings** window opens next to it.
+
+1. **Weather station:** choose your station type and enter its keys. The
+   window links to the page where each brand's keys are made. No station?
+   Choose *No station* and enter your latitude and longitude.
+2. **Location & display:** station name, units, background (weather scene,
+   temperature colours or plain) and radar.
+3. Click **Save & restart**.
+
+Open Settings again at any time from the tray icon or with **Ctrl+,**.
+
+API keys are stored encrypted with your operating system's key store
+(Windows DPAPI, macOS Keychain) when one is available.
+
+## 4. Let your station upload to the PC (optional, no cloud)
+
+1. Settings → tick **Accept uploads straight from my station on this network**.
+   Choose *Local uploads only* as the data source, or keep a cloud provider and
+   tick *Also accept uploads while using a cloud provider*.
+2. Save & restart. **Windows asks to allow Vortex through the firewall:**
+   allow it on **private networks**.
+3. The Settings window shows the exact address to enter. In your station's
+   app (awnet, WS View Plus…) choose *Customized* upload:
+   Server = the PC's IP, Port = `8080`, Path = `/data/report/`.
+
+Your PC has to be on and awake to receive uploads. Set a fixed IP for it in
+your router, and in Windows set *Sleep* to *Never* on mains power.
+
+With this on, phones and tablets on your network can also open the dashboard
+at `http://<pc-ip>:8080`.
+
+## 5. Everyday use
+
+- **Closing the window** keeps Vortex running in the tray, so uploads keep
+  arriving. **Right-click the tray icon → Quit Vortex** to stop it.
+- Tray menu: open the dashboard, open it in your browser, Settings, full
+  screen, reload, open the data folder, quit.
+- **F11:** full screen. For a wall display, tick *Open full screen* and
+  *Start Vortex when I sign in* in Settings.
+- **Custom background photos:** Settings → *open the backgrounds folder*, then
+  add photos named `rain.jpg`, `clear-night.jpg`, … ([naming](../web/backgrounds/README.md)).
+
+## 6. Update or uninstall
+
+- **Update:** install the newer version over the old one. Settings and history are kept.
+- **Uninstall (Windows):** Settings → Apps → *Vortex Weather* → Uninstall.
+- Settings and history live in a separate folder, which uninstalling doesn't
+  remove. Delete it to start completely fresh:
+
+  | System | Folder |
+  | --- | --- |
+  | Windows | `%APPDATA%\Vortex Weather` |
+  | macOS | `~/Library/Application Support/Vortex Weather` |
+  | Linux | `~/.config/Vortex Weather` |
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| "Vortex could not start" | Another program is using the port: change *Port* in Settings |
+| Dashboard says "Demo data" after setup | Check the data source and keys in Settings, then restart |
+| Station uploads don't arrive | Check the firewall prompt was allowed (Windows Security → Firewall → *Allow an app*), the IP and port in the station app, and that the PC is awake |
+| Map or radar blank | They load from the internet; check the PC's connection |
+
+## Run from source (developers)
+
+```bash
+cd desktop
+npm install
+npm start
+```
+
+Build installers locally with `npm run dist:win`, `npm run dist:mac` or
+`npm run dist:linux`.

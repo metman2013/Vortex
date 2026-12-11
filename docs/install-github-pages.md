@@ -1,0 +1,132 @@
+# Publish on GitHub Pages (with your own domain)
+
+Puts your dashboard on the web for free, for example at
+**https://weather.kd2yfy.net**, with no server of your own. A GitHub Actions
+job fetches your station's data about every 10 minutes and publishes it with
+the site. Your API keys stay in GitHub's encrypted secrets; visitors only
+ever get the weather readings.
+
+**Good to know first**
+
+- **Free GitHub accounts can only use Pages on public repositories.** A
+  private repository needs GitHub Pro, Team or Enterprise. Making Vortex public
+  is safe: no keys are stored in the code.
+- **Actions minutes:** public repositories get unlimited free minutes. On a
+  private one, every run is billed (about 2 minutes per refresh), so a 10-minute
+  refresh would use roughly 8,600 minutes a month, more than the included
+  2,000 (Free) or 3,000 (Pro). For a private repository, refresh hourly instead
+  (see [Change how often it refreshes](#change-how-often-it-refreshes)).
+- Pages shows **snapshots**, not live data. GitHub runs scheduled jobs on a
+  best-effort basis, so gaps of 10–30 minutes happen. For live data, see
+  [Live data from your own server](#live-data-from-your-own-server).
+- Local station uploads need a running server, so on Pages use a cloud
+  provider (Ambient, Ecowitt, Weather Underground, WeatherLink, Tempest) or
+  `openmeteo`.
+
+## 1. Turn on Pages
+
+In the repository on GitHub: **Settings → Pages → Build and deployment →
+Source: GitHub Actions**.
+
+(Using Vortex for your own station? **Fork** the repository first and do all
+of this in your fork.)
+
+## 2. Add your station's keys as secrets
+
+**Settings → Secrets and variables → Actions → Secrets tab → New repository secret.**
+Add the ones for your station (names must match exactly):
+
+| Station | Secrets |
+| --- | --- |
+| Ambient Weather | `AMBIENT_API_KEY`, `AMBIENT_APPLICATION_KEY` (and `AMBIENT_MAC_ADDRESS` if you have several stations) |
+| Ecowitt | `ECOWITT_APPLICATION_KEY`, `ECOWITT_API_KEY`, `ECOWITT_MAC` |
+| Weather Underground | `WU_API_KEY`, `WU_STATION_ID` |
+| Davis WeatherLink | `WEATHERLINK_API_KEY`, `WEATHERLINK_API_SECRET`, `WEATHERLINK_STATION_ID` |
+| WeatherFlow Tempest | `TEMPEST_TOKEN`, `TEMPEST_STATION_ID` |
+| No station | none: set the `DATA_SOURCE`, `LATITUDE` and `LONGITUDE` variables below |
+
+Where each key comes from: see the [station table](../README.md#supported-stations).
+
+## 3. Optional: settings as variables
+
+Same page, **Variables tab → New repository variable**. All optional:
+
+| Variable | Example | Purpose |
+| --- | --- | --- |
+| `DATA_SOURCE` | `ambient` | which provider to use (otherwise picked from the secrets present) |
+| `STATION_NAME` | `KD2YFY Weather` | title at the top |
+| `STATION_TAGLINE` | `Somewhere, NJ` | subtitle |
+| `LATITUDE`, `LONGITUDE` | `40.71`, `-74.00` | only needed if your provider doesn't supply them |
+| `TIMEZONE` | `America/New_York` | normally automatic |
+| `UNITS` | `imperial` or `metric` | default units (visitors can switch) |
+| `BACKGROUND` | `weather`, `temperature`, `minimal` | default background |
+| `RADAR_PROVIDER` | `rainviewer` or `nexrad` | radar source |
+| `FOOTER_LINKS` | `QRZ\|https://www.qrz.com/db/KD2YFY` | extra footer links, comma-separated `Label\|URL` |
+| `PAGES_CNAME` | `weather.kd2yfy.net` | your custom domain (see step 5) |
+
+## 4. Publish
+
+**Actions tab → Pages → Run workflow → Run workflow** (on `main`). After about
+a minute the run shows the site address. With no keys set it publishes demo
+data, which is a good first test.
+
+From then on it republishes every ~10 minutes and on every push to `main`.
+
+## 5. Use your own domain (weather.kd2yfy.net)
+
+1. **DNS:** at the DNS provider for `kd2yfy.net`, add a record:
+
+   | Type | Name / Host | Value / Target |
+   | --- | --- | --- |
+   | `CNAME` | `weather` | `metman2013.github.io` |
+
+   If the domain is on Cloudflare, set the record to **DNS only** (grey cloud)
+   so GitHub can issue the HTTPS certificate.
+2. **GitHub:** Settings → Pages → **Custom domain** → `weather.kd2yfy.net` → Save.
+   Wait for the DNS check to pass (minutes to an hour).
+3. Tick **Enforce HTTPS** once it's offered.
+4. Recommended: verify the domain for your account (your profile **Settings →
+   Pages → Add a domain**) so nobody else can claim `weather.kd2yfy.net` on GitHub.
+5. Optionally set the `PAGES_CNAME` variable to `weather.kd2yfy.net`.
+
+## 6. Custom background photos (optional)
+
+Commit photos named after a weather scene (`rain.jpg`, `clear-night.jpg`,
+`storm.webp`, …) to `web/backgrounds/`. See the
+[naming guide](../web/backgrounds/README.md). They're published on the next run.
+
+## Change how often it refreshes
+
+Edit `.github/workflows/pages.yml`:
+
+```yaml
+  schedule:
+    - cron: "*/10 * * * *"   # every 10 minutes (public repos)
+    # - cron: "0 * * * *"    # hourly (private repos, to save Actions minutes)
+```
+
+GitHub pauses scheduled workflows in public repositories after 60 days with
+no commits; re-enable it from the Actions tab if that happens.
+
+## Live data from your own server
+
+If Vortex also runs at home ([Docker](install-docker.md) or
+[VM](install-vm.md)), the Pages site can read live data from it instead of
+snapshots:
+
+1. Expose your server over **HTTPS**, e.g. a Cloudflare Tunnel or a reverse
+   proxy such as Caddy or Nginx Proxy Manager, at something like
+   `https://weather-api.kd2yfy.net`.
+2. On the server set `CORS_ORIGIN=https://weather.kd2yfy.net` and restart it.
+3. Add the repository variable `REMOTE_API_URL` = `https://weather-api.kd2yfy.net/api/`.
+4. Run the Pages workflow again.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Site shows "Demo data" | Secrets missing or misnamed. Check the run log of the *Station snapshot* step |
+| Run fails with *access denied - check your keys* | The key values are wrong or were revoked |
+| Run fails with *rate limited (429)* | Another app is using the same keys heavily; it recovers on the next run |
+| Custom domain stuck on "DNS check in progress" | Check the CNAME record; on Cloudflare turn the proxy off |
+| "Updated 40 min ago" | GitHub delayed the scheduled run; normal now and then |

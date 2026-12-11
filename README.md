@@ -5,14 +5,14 @@ weather station (Ambient Weather, Ecowitt, Davis, Tempest, or anything that
 reports to Weather Underground, or no station at all), with a live animated
 sky that matches the weather, free radar, and NWS alerts and forecast.
 
-Run it however suits you:
+Run it however suits you. **Step-by-step guides are in [`docs/`](docs/README.md):**
 
-| Option | Best for | Data freshness |
-| --- | --- | --- |
-| [Docker](#docker) / [Portainer](#portainer) | home server, NAS, Raspberry Pi | live (30 s) |
-| [Desktop app](#desktop-app-windows-macos-linux) | a Windows PC, Mac or Linux desktop; wall displays | live (30 s) |
-| [Linux VM / bare metal](#linux-vm-or-bare-metal) | Proxmox, LXC, any Debian/Ubuntu/Fedora/Alpine box | live (30 s) |
-| [GitHub Pages](#github-pages) | free public site on your own domain | ~10 min snapshots, or live from your server |
+| Option | Best for | Data freshness | Guide |
+| --- | --- | --- | --- |
+| Linux VM or server | Proxmox, Hyper-V, VirtualBox, LXC, Raspberry Pi | live (30 s) | [install-vm.md](docs/install-vm.md) |
+| Docker / Portainer | home server, NAS, existing Docker host | live (30 s) | [install-docker.md](docs/install-docker.md) |
+| GitHub Pages | free public site on your own domain | ~10 min snapshots, or live from your server | [install-github-pages.md](docs/install-github-pages.md) |
+| Desktop app | Windows PC, Mac or Linux desktop; wall displays | live (30 s) | [install-desktop.md](docs/install-desktop.md) |
 
 ## What's on the screen
 
@@ -68,122 +68,34 @@ All settings are in [`.env.example`](.env.example). Blank station name and
 location fall back to what your provider has on file for the station. Published
 coordinates are rounded to about 1 km (`COORD_PRECISION`).
 
-## Docker
+## Quick start
+
+Full details, updating and troubleshooting are in the [install guides](docs/README.md).
+
+**Docker** ([guide](docs/install-docker.md), including Portainer):
 
 ```bash
 git clone https://github.com/metman2013/Vortex && cd Vortex
-cp .env.example .env        # add your keys
-docker compose up -d        # http://<host>:8080
+cp .env.example .env        # choose DATA_SOURCE and add your keys
+docker compose up -d --build
 ```
 
-Or without compose:
+**Portainer:** add a stack from [`deploy/portainer-stack.yml`](deploy/portainer-stack.yml)
+and set your settings as environment variables ([guide](docs/install-docker.md#option-b-portainer)).
 
-```bash
-docker run -d --name vortex --restart unless-stopped -p 8080:8080 \
-  -e AMBIENT_API_KEY=... -e AMBIENT_APPLICATION_KEY=... \
-  -v vortex-data:/data ghcr.io/metman2013/vortex:latest
-```
-
-Images are built for `amd64` and `arm64` (Raspberry Pi 4/5) by
-[`.github/workflows/docker.yml`](.github/workflows/docker.yml).
-
-## Portainer
-
-Use [`deploy/portainer-stack.yml`](deploy/portainer-stack.yml): every setting
-is an environment variable with a default, so it works from Portainer's form.
-
-1. **Stacks → Add stack**, name it `vortex`.
-2. Either paste the file into the **Web editor**, or pick **Repository** with
-   `https://github.com/metman2013/Vortex` and compose path `deploy/portainer-stack.yml`
-   (a private repo needs a GitHub token in Portainer's authentication fields).
-3. Under **Environment variables** switch to *Advanced mode* and paste the lines you need
-   from [`.env.example`](.env.example), e.g. `DATA_SOURCE=ambient`, your keys,
-   `STATION_NAME=…`, `VORTEX_PORT=8080`.
-4. **Deploy the stack** and open `http://<docker-host>:8080`.
-
-The image comes from GitHub Container Registry (`ghcr.io/metman2013/vortex`),
-built by the Docker workflow when `main` changes. While the repository is
-private the image is private too: either make the package public (GitHub →
-Packages → vortex → Package settings → Change visibility) or add `ghcr.io`
-under Portainer **Registries** with your GitHub username and a token that has
-`read:packages`. To update, use **Pull and redeploy** on the stack.
-
-## Desktop app (Windows, macOS, Linux)
-
-The same dashboard as a normal app: it runs the Vortex server inside the app,
-so there is nothing else to install.
-
-- Own window, plus a **tray icon** showing the current temperature. Closing the window
-  keeps Vortex running so station uploads keep arriving.
-- **Settings window** for picking your station type and keys (stored encrypted with the
-  Windows/macOS key store), location, units, background and radar.
-- Optional: start when you sign in, start minimised, open full screen for a wall display.
-- **Accept uploads from my station on this network** turns the PC into the local
-  receiver: point your station's Customized upload at the PC's address. Other
-  devices on your network can open the dashboard too.
-- First launch shows demo data with the setup screen open.
-
-**Download:** run the **Desktop app** workflow from the Actions tab (or push a
-tag like `v1.0.0` to publish a Release) and grab `Vortex-Weather-…-win-x64.exe`
-(installer) or `…-portable.exe` (no install). The builds aren't code-signed,
-so Windows SmartScreen will say "Windows protected your PC": choose
-**More info → Run anyway**. macOS: right-click the app → **Open** the first time.
-
-Run from source: `cd desktop && npm install && npm start`.
-
-## Linux VM or bare metal
-
-One-line installer (Debian, Ubuntu, Fedora, Alpine, Arch; Node.js 18+ is
-installed if missing):
+**Linux VM / server** ([guide](docs/install-vm.md)): Ubuntu 24.04, Debian 12 or Fedora:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/metman2013/Vortex/main/deploy/install.sh | sudo bash
+# while the repository is private: clone it, then  sudo bash deploy/install.sh
 ```
 
-- Runs as a hardened `systemd` service (`vortex`) from `/opt/vortex`
-- Config: `/etc/vortex/vortex.env`, then `sudo systemctl restart vortex`
-- History: `/var/lib/vortex`
-- Flags: `--docker` (use Docker instead), `--demo`, `--port 8081`, `--ref <branch>`, `--uninstall`
-- Re-run the same command to update.
+**GitHub Pages** ([guide](docs/install-github-pages.md)): Settings → Pages → Source
+*GitHub Actions*, add your station's keys as Actions secrets, run the **Pages**
+workflow, then point a `CNAME` (e.g. `weather` → `<user>.github.io`) at it.
 
-**New VM in one step:** boot Ubuntu/Debian with
-[`deploy/cloud-init.yaml`](deploy/cloud-init.yaml) as user-data (Proxmox
-cloud-init, virt-manager, LXD, Multipass, any cloud):
-
-```bash
-multipass launch --name vortex --cloud-init deploy/cloud-init.yaml
-```
-
-## GitHub Pages
-
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes the
-dashboard to Pages and refreshes your station's data every ~10 minutes
-(GitHub runs scheduled jobs on a best-effort basis, so gaps happen). Your
-keys stay in repository secrets; the browser only gets the JSON snapshot.
-
-1. Fork or use this repo. **Settings → Pages → Source: GitHub Actions.**
-2. **Settings → Secrets and variables → Actions**
-   - Secrets: your provider's keys, named as in [`.env.example`](.env.example)
-     (e.g. `AMBIENT_API_KEY` + `AMBIENT_APPLICATION_KEY`, or `TEMPEST_TOKEN` + `TEMPEST_STATION_ID`)
-   - Variables (all optional): `DATA_SOURCE`, `STATION_NAME`, `STATION_TAGLINE`, `LATITUDE`, `LONGITUDE`,
-     `TIMEZONE`, `UNITS`, `RADAR_PROVIDER`, `RADAR_ZOOM`, `THEME`, `BACKGROUND`, `SKY_DATA`,
-     `FOOTER_LINKS`, `PAGES_CNAME`, `REMOTE_API_URL`
-3. Optional: commit background photos to `web/backgrounds/` ([naming](web/backgrounds/README.md)).
-4. Run the **Pages** workflow (Actions tab). Without keys it publishes demo data.
-   (`local` uploads need a running server, so they don't apply to Pages alone.)
-
-### Custom domain (e.g. `weather.kd2yfy.net`)
-
-1. At your DNS provider add a `CNAME` record: `weather` → `<your-github-user>.github.io`
-2. **Settings → Pages → Custom domain**: `weather.kd2yfy.net`, then tick **Enforce HTTPS** once the certificate is issued.
-3. Optionally set the `PAGES_CNAME` variable to the same name.
-
-### Live data on Pages
-
-Want the public site to update every 30 s instead of every 10 min? Run Vortex
-at home (Docker or VM), expose it over HTTPS (e.g. a Cloudflare Tunnel or a
-reverse proxy), set `CORS_ORIGIN=https://weather.kd2yfy.net` on the server,
-and set the repo variable `REMOTE_API_URL` to `https://<your-server>/api/`.
+**Desktop app** ([guide](docs/install-desktop.md)): run the **Desktop app**
+workflow (or download a Release) and install `Vortex-Weather-…-win-x64.exe`.
 
 ## Development
 

@@ -1,0 +1,21 @@
+# Installing Vortex
+
+Pick the way that fits how you want to use it. All of them show the same
+dashboard and work with the same weather stations.
+
+| Guide | Best for | Data | Needs |
+| --- | --- | --- | --- |
+| [Linux VM or server](install-vm.md) | Proxmox / Hyper-V / VirtualBox VMs, LXC, Raspberry Pi | live (every 30 s) | an always-on Linux machine |
+| [Docker & Portainer](install-docker.md) | home servers, NAS, existing Docker hosts | live (every 30 s) | Docker |
+| [GitHub Pages](install-github-pages.md) | a free public website on your own domain | snapshots (~10 min) | a GitHub account |
+| [Desktop app](install-desktop.md) | a Windows PC, Mac or Linux desktop; wall displays | live (every 30 s) | nothing else |
+
+You can combine them, for example Docker at home receiving your station's
+uploads, with GitHub Pages reading live data from it.
+
+Before you start, have your station's details ready: see
+[Supported stations](../README.md#supported-stations) for which keys each
+brand needs and where to get them. Every setting is explained in
+[`.env.example`](../.env.example).
+
+Not sure yet? Every option can run with demo data first (`DATA_SOURCE=demo`).

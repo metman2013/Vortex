@@ -1,0 +1,132 @@
+# Install with Docker (and Portainer)
+
+Runs Vortex as a container on any Docker host: a home server, a NAS
+(Synology, Unraid, TrueNAS), a Raspberry Pi 4/5, or a VM. The image (Node.js on Alpine Linux) works on `amd64` and `arm64`.
+
+**You'll end up with:** the dashboard at `http://<docker-host>:8080`,
+restarting automatically, with history kept in a Docker volume.
+
+- [Option A: Docker Compose](#option-a-docker-compose)
+- [Option B: Portainer](#option-b-portainer)
+- [Option C: plain `docker run`](#option-c-plain-docker-run)
+
+## About the image
+
+The Docker workflow publishes `ghcr.io/metman2013/vortex:latest` each time
+`main` changes. While the repository is **private**, that image is private too,
+so you have three choices:
+
+1. **Build it yourself** from a clone (Option A does this automatically). Nothing else is needed.
+2. **Log in to GitHub's registry** on the Docker host:
+   `docker login ghcr.io` with your GitHub username and a classic token with the `read:packages` scope.
+3. **Make the image public**: GitHub → your profile → *Packages* → `vortex` →
+   *Package settings* → *Change visibility* → Public. Anyone can then pull it, and
+   none of your keys are in the image.
+
+## Option A: Docker Compose
+
+```bash
+git clone https://github.com/metman2013/Vortex.git   # sign in with a token while the repo is private
+cd Vortex
+cp .env.example .env
+nano .env        # choose DATA_SOURCE and add your station's keys (see below)
+docker compose up -d --build
+```
+
+Open `http://<docker-host>:8080`.
+
+Want to see it before setting up your station? Put `DATA_SOURCE=demo` in `.env`.
+
+| Task | Command (in the `Vortex` folder) |
+| --- | --- |
+| Logs | `docker compose logs -f` |
+| Change settings | edit `.env`, then `docker compose up -d` |
+| Update | `git pull && docker compose up -d --build` |
+| Stop / remove | `docker compose down` (add `-v` to also delete history) |
+
+Prefer a guided install? On a Debian/Ubuntu/Fedora host,
+`sudo bash deploy/install.sh --docker` from the clone installs Docker if
+needed, creates `/opt/vortex/.env` and starts the container.
+
+## Option B: Portainer
+
+Uses [`deploy/portainer-stack.yml`](../deploy/portainer-stack.yml). Every
+setting in it is an environment variable with a default, so you can fill it
+in from Portainer's screen.
+
+1. If the image is still private, add the registry first: **Registries → Add
+   registry → Custom registry**, URL `ghcr.io`, your GitHub username, and a
+   token with `read:packages` as the password.
+2. **Stacks → Add stack**, name it `vortex`.
+3. Choose how Portainer gets the file:
+   - **Web editor:** paste the contents of `deploy/portainer-stack.yml`, or
+   - **Repository:** URL `https://github.com/metman2013/Vortex`, reference
+     `refs/heads/main`, compose path `deploy/portainer-stack.yml`. While the
+     repo is private, turn on *Authentication* and enter your username and token.
+     Turning on *GitOps updates* redeploys automatically when the repo changes.
+4. Under **Environment variables**, click **Advanced mode** and paste your
+   settings, for example:
+
+   ```ini
+   DATA_SOURCE=ambient
+   AMBIENT_API_KEY=your-api-key
+   AMBIENT_APPLICATION_KEY=your-application-key
+   STATION_NAME=KD2YFY Weather
+   VORTEX_PORT=8080
+   ```
+
+5. Click **Deploy the stack**, then open `http://<docker-host>:8080`.
+
+To update: open the stack and click **Pull and redeploy** (tick *Re-pull image*).
+To change a setting: edit the variable, then **Update the stack**.
+
+**Custom background photos with Portainer:** create a folder on the Docker
+host (for example `/opt/vortex/backgrounds`), put your photos in it
+([naming](../web/backgrounds/README.md)), and uncomment the matching
+`volumes:` line in the stack.
+
+## Option C: plain `docker run`
+
+```bash
+docker run -d --name vortex --restart unless-stopped \
+  -p 8080:8080 -v vortex-data:/data \
+  -e DATA_SOURCE=ambient \
+  -e AMBIENT_API_KEY=your-api-key \
+  -e AMBIENT_APPLICATION_KEY=your-application-key \
+  -e STATION_NAME="KD2YFY Weather" \
+  ghcr.io/metman2013/vortex:latest
+```
+
+## Choosing your station settings
+
+Set `DATA_SOURCE` and the keys for your brand. The
+[station table](../README.md#supported-stations) lists where to get each key,
+and [`.env.example`](../.env.example) explains every setting.
+
+| Station | Settings |
+| --- | --- |
+| Ambient Weather | `DATA_SOURCE=ambient`, `AMBIENT_API_KEY`, `AMBIENT_APPLICATION_KEY` |
+| Ecowitt | `DATA_SOURCE=ecowitt`, `ECOWITT_APPLICATION_KEY`, `ECOWITT_API_KEY`, `ECOWITT_MAC` |
+| Anything on Weather Underground | `DATA_SOURCE=wunderground`, `WU_API_KEY`, `WU_STATION_ID` |
+| Davis WeatherLink | `DATA_SOURCE=weatherlink`, `WEATHERLINK_API_KEY`, `WEATHERLINK_API_SECRET`, `WEATHERLINK_STATION_ID` |
+| WeatherFlow Tempest | `DATA_SOURCE=tempest`, `TEMPEST_TOKEN`, `TEMPEST_STATION_ID` |
+| No station | `DATA_SOURCE=openmeteo`, `LATITUDE`, `LONGITUDE` |
+| Local uploads only | `DATA_SOURCE=local` (see below) |
+
+### Station uploads straight to the container
+
+Set `DATA_SOURCE=local` (or keep a cloud provider and add `LOCAL_INGEST=true`).
+In your station's app choose *Customized* upload: Server = the Docker host's
+IP, Port = `8080`, Path = `/data/report/?` (Ambient protocol) or
+`/data/report/` (Ecowitt protocol), interval 16–60 s. More detail is in the
+[VM guide](install-vm.md#station-uploads-straight-to-the-vm-no-cloud).
+
+## Checking it works
+
+```bash
+curl -s http://localhost:8080/healthz
+```
+
+`dataAgeSeconds` should stay under a few minutes, and `lastError` should be
+`null`. An error such as *access denied - check your keys* means the keys for
+your provider are wrong.

@@ -4,6 +4,9 @@
 #   curl -fsSL https://raw.githubusercontent.com/metman2013/Vortex/main/deploy/install.sh | sudo bash
 #   curl -fsSL .../install.sh | sudo bash -s -- --docker      # run in Docker instead
 #
+# Or, from a clone of the repository (needed while the repository is private):
+#   sudo bash deploy/install.sh [options]
+#
 # Options:
 #   --native     (default) install Node.js + a systemd service in /opt/vortex
 #   --docker     install Docker if needed and run the container with compose
@@ -40,8 +43,21 @@ pkg_install() {
   else die "no supported package manager; install $* yourself"; fi
 }
 
+# When run from inside a checkout, install that copy instead of cloning.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
+LOCAL_SRC=""
+if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/../server/index.js" ]; then LOCAL_SRC="$(cd "$SCRIPT_DIR/.." && pwd)"; fi
+
 fetch_source() {
   local dest="$1"
+  if [ -n "$LOCAL_SRC" ]; then
+    if [ "$LOCAL_SRC" != "$dest" ]; then
+      say "Installing from local copy $LOCAL_SRC"
+      mkdir -p "$dest"
+      tar -C "$LOCAL_SRC" --exclude=.git --exclude=node_modules --exclude=desktop --exclude=data --exclude=.env -cf - . | tar -C "$dest" -xf -
+    fi
+    return
+  fi
   command -v git >/dev/null || pkg_install git
   if [ -d "$dest/.git" ]; then
     git -C "$dest" fetch -q --depth 1 origin "$REF" && git -C "$dest" reset -q --hard FETCH_HEAD
@@ -57,7 +73,7 @@ write_env() {
     sed -i "s/^VORTEX_PORT=.*/VORTEX_PORT=$PORT/" "$file"
     grep -q '^PORT=' "$file" || echo "PORT=$PORT" >> "$file"
     [ "$DEMO" = 1 ] && sed -i 's/^DATA_SOURCE=.*/DATA_SOURCE=demo/' "$file"
-    say "Created $file: add your Ambient Weather keys / station details there"
+    say "Created $file: add your station type, keys and location there"
   else
     say "Keeping existing $file"
   fi
@@ -98,8 +114,8 @@ case "$MODE" in
     fetch_source /opt/vortex
     write_env /opt/vortex/.env /opt/vortex/.env.example
     cd /opt/vortex
-    docker compose pull -q 2>/dev/null || true
-    docker compose up -d
+    # Use the published image if it can be pulled; otherwise build it here.
+    if docker compose pull -q 2>/dev/null; then docker compose up -d; else say "Building the image locally"; docker compose up -d --build; fi
     say "Vortex is running: http://$(ip_addr):$PORT"
     say "Edit /opt/vortex/.env, then: cd /opt/vortex && sudo docker compose up -d"
     ;;
