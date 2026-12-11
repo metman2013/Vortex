@@ -3,3 +3,5 @@ node_modules/
 data/
 data-demo/
 web/api/
+desktop/node_modules/
+desktop/dist/

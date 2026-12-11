@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+  <title>Vortex Settings</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <header>
+    <img src="build/icon.png" alt="" width="44" height="44">
+    <div>
+      <h1>Vortex settings</h1>
+      <p class="muted" id="version"></p>
+    </div>
+  </header>
+
+  <div id="first-run" class="note" hidden>
+    <strong>Welcome!</strong> The dashboard is showing demo data. Choose your weather station below, or pick
+    “No station” to use forecast-model data for your location.
+  </div>
+  <div id="error" class="note error" hidden></div>
+
+  <form id="form">
+    <section>
+      <h2>Weather station</h2>
+      <label>Where your data comes from
+        <select name="DATA_SOURCE" id="source"></select>
+      </label>
+      <p class="help" id="source-help"></p>
+      <div id="provider-fields"></div>
+    </section>
+
+    <section>
+      <h2>Station uploads on your network</h2>
+      <label class="check"><input type="checkbox" name="desktop.lanUploads" id="lan"> Accept uploads straight from my station on this network (no cloud)</label>
+      <div id="lan-help" class="help"></div>
+      <label class="check"><input type="checkbox" name="LOCAL_INGEST" value="true"> Also accept uploads while using a cloud provider</label>
+      <label>Passkey filter (optional)
+        <input name="INGEST_PASSKEY" placeholder="Only accept uploads with this PASSKEY / station ID">
+      </label>
+    </section>
+
+    <section>
+      <h2>Location &amp; display</h2>
+      <div class="grid2">
+        <label>Station name <input name="STATION_NAME" placeholder="From your station account"></label>
+        <label>Subtitle <input name="STATION_TAGLINE" placeholder="e.g. town or call sign"></label>
+        <label>Latitude <input name="LATITUDE" inputmode="decimal" placeholder="40.71"></label>
+        <label>Longitude <input name="LONGITUDE" inputmode="decimal" placeholder="-74.00"></label>
+        <label>Time zone <input name="TIMEZONE" placeholder="Automatic"></label>
+        <label>Units
+          <select name="UNITS"><option value="imperial">Imperial (°F, mph, inHg, in)</option><option value="metric">Metric (°C, km/h, hPa, mm)</option></select>
+        </label>
+        <label>Background
+          <select name="BACKGROUND">
+            <option value="weather">Weather scene (matches current conditions)</option>
+            <option value="temperature">Colour by temperature</option>
+            <option value="minimal">Plain</option>
+          </select>
+        </label>
+        <label>Radar
+          <select name="RADAR_PROVIDER"><option value="rainviewer">RainViewer (worldwide)</option><option value="nexrad">NOAA NEXRAD (US)</option></select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" name="SKY_DATA" value="true" data-default="true"> Use Open-Meteo cloud cover to pick the weather scene</label>
+      <label class="check"><input type="checkbox" name="NWS_FORECAST" value="true" data-default="true"> NWS forecast (US)</label>
+      <label class="check"><input type="checkbox" name="NWS_ALERTS" value="true" data-default="true"> NWS alerts (US)</label>
+      <p class="help">Custom background photos: <a href="#" id="open-bg">open the backgrounds folder</a> and add files named
+        <code>rain.jpg</code>, <code>clear-night.jpg</code>, <code>storm.jpg</code>, …</p>
+    </section>
+
+    <section>
+      <h2>App</h2>
+      <div class="grid2">
+        <label>Port <input name="PORT" inputmode="numeric" placeholder="8080"></label>
+      </div>
+      <label class="check" id="login-row"><input type="checkbox" name="desktop.startWithSystem"> Start Vortex when I sign in</label>
+      <label class="check"><input type="checkbox" name="desktop.startHidden"> Start minimised to the tray</label>
+      <label class="check"><input type="checkbox" name="desktop.kiosk"> Open full screen (wall display / kiosk)</label>
+      <p class="help" id="encrypt-help"></p>
+    </section>
+
+    <footer>
+      <button type="button" id="demo" class="secondary">Use demo data</button>
+      <button type="submit">Save &amp; restart</button>
+    </footer>
+  </form>
+
+  <script src="settings.js"></script>
+</body>
+</html>

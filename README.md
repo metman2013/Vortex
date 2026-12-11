@@ -9,7 +9,8 @@ Run it however suits you:
 
 | Option | Best for | Data freshness |
 | --- | --- | --- |
-| [Docker](#docker) | home server, NAS, Raspberry Pi | live (30 s) |
+| [Docker](#docker) / [Portainer](#portainer) | home server, NAS, Raspberry Pi | live (30 s) |
+| [Desktop app](#desktop-app-windows-macos-linux) | a Windows PC, Mac or Linux desktop; wall displays | live (30 s) |
 | [Linux VM / bare metal](#linux-vm-or-bare-metal) | Proxmox, LXC, any Debian/Ubuntu/Fedora/Alpine box | live (30 s) |
 | [GitHub Pages](#github-pages) | free public site on your own domain | ~10 min snapshots, or live from your server |
 
@@ -85,6 +86,50 @@ docker run -d --name vortex --restart unless-stopped -p 8080:8080 \
 
 Images are built for `amd64` and `arm64` (Raspberry Pi 4/5) by
 [`.github/workflows/docker.yml`](.github/workflows/docker.yml).
+
+## Portainer
+
+Use [`deploy/portainer-stack.yml`](deploy/portainer-stack.yml): every setting
+is an environment variable with a default, so it works from Portainer's form.
+
+1. **Stacks → Add stack**, name it `vortex`.
+2. Either paste the file into the **Web editor**, or pick **Repository** with
+   `https://github.com/metman2013/Vortex` and compose path `deploy/portainer-stack.yml`
+   (a private repo needs a GitHub token in Portainer's authentication fields).
+3. Under **Environment variables** switch to *Advanced mode* and paste the lines you need
+   from [`.env.example`](.env.example), e.g. `DATA_SOURCE=ambient`, your keys,
+   `STATION_NAME=…`, `VORTEX_PORT=8080`.
+4. **Deploy the stack** and open `http://<docker-host>:8080`.
+
+The image comes from GitHub Container Registry (`ghcr.io/metman2013/vortex`),
+built by the Docker workflow when `main` changes. While the repository is
+private the image is private too: either make the package public (GitHub →
+Packages → vortex → Package settings → Change visibility) or add `ghcr.io`
+under Portainer **Registries** with your GitHub username and a token that has
+`read:packages`. To update, use **Pull and redeploy** on the stack.
+
+## Desktop app (Windows, macOS, Linux)
+
+The same dashboard as a normal app: it runs the Vortex server inside the app,
+so there is nothing else to install.
+
+- Own window, plus a **tray icon** showing the current temperature. Closing the window
+  keeps Vortex running so station uploads keep arriving.
+- **Settings window** for picking your station type and keys (stored encrypted with the
+  Windows/macOS key store), location, units, background and radar.
+- Optional: start when you sign in, start minimised, open full screen for a wall display.
+- **Accept uploads from my station on this network** turns the PC into the local
+  receiver: point your station's Customized upload at the PC's address. Other
+  devices on your network can open the dashboard too.
+- First launch shows demo data with the setup screen open.
+
+**Download:** run the **Desktop app** workflow from the Actions tab (or push a
+tag like `v1.0.0` to publish a Release) and grab `Vortex-Weather-…-win-x64.exe`
+(installer) or `…-portable.exe` (no install). The builds aren't code-signed,
+so Windows SmartScreen will say "Windows protected your PC": choose
+**More info → Run anyway**. macOS: right-click the app → **Open** the first time.
+
+Run from source: `cd desktop && npm install && npm start`.
 
 ## Linux VM or bare metal
 

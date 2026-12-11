@@ -1,0 +1,26 @@
+:root { color-scheme: dark; --accent: #5eead4; --muted: #94a3b8; --line: #ffffff1a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 28px 0; font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; color: #eef3ff; background: linear-gradient(160deg, #0a1020, #12213d); min-height: 100vh; }
+header { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+.muted, .help { color: var(--muted); }
+.help { font-size: 12.5px; margin: 4px 0 10px; }
+section { background: #ffffff0a; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+label { display: block; margin-bottom: 10px; font-weight: 500; }
+label.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+input:not([type=checkbox]), select {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: #0b1324; color: inherit; font: inherit;
+}
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+code { background: #ffffff14; padding: 1px 5px; border-radius: 5px; }
+a { color: var(--accent); }
+.note { border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; background: #5eead41a; border: 1px solid #5eead455; }
+.note.error { background: #f871711a; border-color: #f8717166; }
+.upload { font-family: Consolas, ui-monospace, monospace; background: #0b1324; padding: 6px 10px; border-radius: 8px; display: inline-block; margin: 2px 0; user-select: all; }
+footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 0 20px; background: linear-gradient(transparent, #12213d 35%); }
+button { font: inherit; font-weight: 600; padding: 9px 18px; border-radius: 999px; border: 0; cursor: pointer; background: var(--accent); color: #04111d; }
+button.secondary { background: transparent; color: inherit; border: 1px solid var(--line); }

@@ -214,14 +214,34 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(cfg.port, () => {
-  log(`Vortex ${VERSION} listening on :${cfg.port} (source: ${sourceLabel || 'none'})`);
-  if (acceptsLocal) log(`Station upload endpoint: http://<this-host>:${cfg.port}/data/report/`);
+// Resolves with the port actually in use (the desktop app needs it).
+export const ready = new Promise((resolve, reject) => {
+  const host = process.env.HOST || undefined; // default: all interfaces
+  let fellBack = false;
+  server.on('error', (e) => {
+    // Desktop app: if the port is busy, take any free one rather than failing.
+    if (e.code === 'EADDRINUSE' && process.env.PORT_FALLBACK === 'true' && !fellBack) {
+      fellBack = true;
+      log(`port ${cfg.port} is busy; picking a free port`);
+      server.listen(0, host);
+      return;
+    }
+    console.error(`Cannot listen on port ${cfg.port}: ${e.message}`);
+    reject(e);
+    if (process.env.VORTEX_EMBEDDED !== 'true') process.exit(1);
+  });
+  server.listen(cfg.port, host, () => {
+    const port = server.address().port;
+    log(`Vortex ${VERSION} listening on ${host || '*'}:${port} (source: ${sourceLabel || 'none'})`);
+    if (acceptsLocal) log(`Station upload endpoint: http://<this-host>:${port}/data/report/`);
+    resolve(port);
+  });
 });
 
-async function shutdown() {
+export async function shutdown() {
   log('shutting down');
   await store.save().catch(() => {});
+  if (process.env.VORTEX_EMBEDDED === 'true') return;
   process.exit(0);
 }
 process.on('SIGTERM', shutdown);

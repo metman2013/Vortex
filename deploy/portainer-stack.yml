@@ -1,0 +1,75 @@
+# Vortex: Portainer stack
+#
+# Portainer -> Stacks -> Add stack
+#   - Web editor: paste this file, or
+#   - Repository: https://github.com/metman2013/Vortex, compose path deploy/portainer-stack.yml
+# Then add the environment variables you need under "Environment variables"
+# (Advanced mode lets you paste KEY=value lines from .env.example).
+# Every variable below has a default. With no provider keys the stack waits for
+# local station uploads; set DATA_SOURCE=demo to try it out first.
+#
+# The image is published to GitHub Container Registry by the Docker workflow.
+# If the repository is private, either make the package public (GitHub ->
+# your profile -> Packages -> vortex -> Package settings -> Change visibility)
+# or add ghcr.io as a registry in Portainer (Registries -> Add registry ->
+# Custom, URL ghcr.io, your GitHub username, and a token with read:packages).
+
+services:
+  vortex:
+    image: ghcr.io/metman2013/vortex:${VORTEX_TAG:-latest}
+    container_name: vortex
+    restart: unless-stopped
+    ports:
+      - "${VORTEX_PORT:-8080}:8080"
+    volumes:
+      - vortex-data:/data
+      # Custom background photos (rain.jpg, clear-night.jpg, ...). Create the
+      # folder on the Docker host first, then uncomment:
+      # - /opt/vortex/backgrounds:/data/backgrounds:ro
+    environment:
+      # Data source: ambient | ecowitt | wunderground | weatherlink | tempest | openmeteo | local | demo
+      DATA_SOURCE: ${DATA_SOURCE:-}
+      LOCAL_INGEST: ${LOCAL_INGEST:-false}
+      INGEST_PASSKEY: ${INGEST_PASSKEY:-}
+      POLL_SECONDS: ${POLL_SECONDS:-}
+
+      AMBIENT_API_KEY: ${AMBIENT_API_KEY:-}
+      AMBIENT_APPLICATION_KEY: ${AMBIENT_APPLICATION_KEY:-}
+      AMBIENT_MAC_ADDRESS: ${AMBIENT_MAC_ADDRESS:-}
+      ECOWITT_APPLICATION_KEY: ${ECOWITT_APPLICATION_KEY:-}
+      ECOWITT_API_KEY: ${ECOWITT_API_KEY:-}
+      ECOWITT_MAC: ${ECOWITT_MAC:-}
+      WU_API_KEY: ${WU_API_KEY:-}
+      WU_STATION_ID: ${WU_STATION_ID:-}
+      WEATHERLINK_API_KEY: ${WEATHERLINK_API_KEY:-}
+      WEATHERLINK_API_SECRET: ${WEATHERLINK_API_SECRET:-}
+      WEATHERLINK_STATION_ID: ${WEATHERLINK_STATION_ID:-}
+      TEMPEST_TOKEN: ${TEMPEST_TOKEN:-}
+      TEMPEST_STATION_ID: ${TEMPEST_STATION_ID:-}
+
+      # Display
+      STATION_NAME: ${STATION_NAME:-}
+      STATION_TAGLINE: ${STATION_TAGLINE:-}
+      LATITUDE: ${LATITUDE:-}
+      LONGITUDE: ${LONGITUDE:-}
+      COORD_PRECISION: ${COORD_PRECISION:-2}
+      TIMEZONE: ${TIMEZONE:-}
+      UNITS: ${UNITS:-imperial}
+      THEME: ${THEME:-auto}
+      BACKGROUND: ${BACKGROUND:-weather}
+      SKY_DATA: ${SKY_DATA:-true}
+      RADAR_ENABLED: ${RADAR_ENABLED:-true}
+      RADAR_PROVIDER: ${RADAR_PROVIDER:-rainviewer}
+      RADAR_ZOOM: ${RADAR_ZOOM:-7}
+      NWS_ALERTS: ${NWS_ALERTS:-true}
+      NWS_FORECAST: ${NWS_FORECAST:-true}
+      FOOTER_LINKS: ${FOOTER_LINKS:-}
+
+      HISTORY_HOURS: ${HISTORY_HOURS:-48}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    labels:
+      # Lets Portainer / Watchtower-style tools see where the image comes from.
+      org.opencontainers.image.source: https://github.com/metman2013/Vortex
+
+volumes:
+  vortex-data:
