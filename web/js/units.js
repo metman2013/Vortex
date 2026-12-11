@@ -75,26 +75,3 @@ export function comfort(tempF, dewF) {
   if (dewF < 70) return 'Humid';
   return 'Oppressive';
 }
-
-/** A short plain-language summary of conditions. */
-export function describe(d, isDay) {
-  if (!d) return '—';
-  const t = d.tempf, w = d.windspeedmph ?? 0, g = d.windgustmph ?? 0;
-  if (d.hourlyrainin >= 0.3) return t <= 33 ? 'Heavy snow or sleet' : 'Heavy rain';
-  if (d.hourlyrainin > 0) return t <= 33 ? 'Wintry precipitation' : 'Raining';
-  if (d.lightning_hour > 0) return 'Thunderstorms nearby';
-  const parts = [];
-  if (t <= 20) parts.push('Frigid');
-  else if (t <= 35) parts.push('Cold');
-  else if (t <= 50) parts.push('Chilly');
-  else if (t <= 65) parts.push('Cool');
-  else if (t <= 78) parts.push('Mild');
-  else if (t <= 88) parts.push('Warm');
-  else parts.push('Hot');
-  if (g >= 35 || w >= 25) parts.push('& windy');
-  else if (w >= 12) parts.push('& breezy');
-  else if (isDay && d.solarradiation > 500) parts.push('& sunny');
-  else if (isDay && d.solarradiation !== undefined && d.solarradiation < 120) parts.push('& gray');
-  else if (w < 2) parts.push('& calm');
-  return parts.join(' ');
-}

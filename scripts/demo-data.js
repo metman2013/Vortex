@@ -48,7 +48,7 @@ export function demoDataset(now = Date.now()) {
 
 export const demoConfig = {
   stationName: 'Vortex Demo Station',
-  tagline: 'Demo data: connect your Ambient Weather station to go live',
+  tagline: 'Demo data: connect your weather station to go live',
   latitude: 40.71, longitude: -74.0, timezone: 'America/New_York', units: 'imperial',
   radar: { enabled: true, provider: 'rainviewer', zoom: 7 }, nwsAlerts: true, nwsForecast: true, theme: 'auto', links: [],
 };

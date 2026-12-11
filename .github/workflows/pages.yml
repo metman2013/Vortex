@@ -4,11 +4,14 @@
 #
 # Setup (Settings of your repo / fork):
 #   Pages      -> Source: "GitHub Actions"; Custom domain: e.g. weather.example.com
-#   Secrets    -> AMBIENT_API_KEY, AMBIENT_APPLICATION_KEY (optional AMBIENT_MAC_ADDRESS)
-#   Variables  -> optional: STATION_NAME, STATION_TAGLINE, LATITUDE, LONGITUDE, TIMEZONE,
-#                 UNITS, RADAR_PROVIDER, RADAR_ZOOM, THEME, FOOTER_LINKS, PAGES_CNAME,
+#   Secrets    -> the keys for your station's provider, e.g. AMBIENT_API_KEY + AMBIENT_APPLICATION_KEY
+#                 (or ECOWITT_*, WU_*, WEATHERLINK_*, TEMPEST_*; see .env.example)
+#   Variables  -> optional: DATA_SOURCE, STATION_NAME, STATION_TAGLINE, LATITUDE, LONGITUDE, TIMEZONE,
+#                 UNITS, RADAR_PROVIDER, RADAR_ZOOM, THEME, BACKGROUND, SKY_DATA, FOOTER_LINKS, PAGES_CNAME,
 #                 REMOTE_API_URL (serve live data from your own Vortex server instead)
-# With no keys set, the site is published with demo data.
+# Custom background photos: commit them to web/backgrounds/ (see README there).
+# With no keys set, the site is published with demo data (or Open-Meteo data
+# if DATA_SOURCE=openmeteo and LATITUDE/LONGITUDE are set).
 name: Pages
 
 on:
@@ -30,8 +33,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      HAS_KEYS: ${{ secrets.AMBIENT_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -52,12 +53,23 @@ jobs:
           REMOTE_API_URL: ${{ vars.REMOTE_API_URL }}
 
       - name: Station snapshot
-        if: ${{ env.HAS_KEYS == 'true' }}
+        # Uses whichever provider is configured; falls back to demo data.
         run: node scripts/snapshot.js _site
         env:
+          DATA_SOURCE: ${{ vars.DATA_SOURCE }}
           AMBIENT_API_KEY: ${{ secrets.AMBIENT_API_KEY }}
           AMBIENT_APPLICATION_KEY: ${{ secrets.AMBIENT_APPLICATION_KEY }}
           AMBIENT_MAC_ADDRESS: ${{ secrets.AMBIENT_MAC_ADDRESS }}
+          ECOWITT_APPLICATION_KEY: ${{ secrets.ECOWITT_APPLICATION_KEY }}
+          ECOWITT_API_KEY: ${{ secrets.ECOWITT_API_KEY }}
+          ECOWITT_MAC: ${{ secrets.ECOWITT_MAC }}
+          WU_API_KEY: ${{ secrets.WU_API_KEY }}
+          WU_STATION_ID: ${{ vars.WU_STATION_ID || secrets.WU_STATION_ID }}
+          WEATHERLINK_API_KEY: ${{ secrets.WEATHERLINK_API_KEY }}
+          WEATHERLINK_API_SECRET: ${{ secrets.WEATHERLINK_API_SECRET }}
+          WEATHERLINK_STATION_ID: ${{ vars.WEATHERLINK_STATION_ID || secrets.WEATHERLINK_STATION_ID }}
+          TEMPEST_TOKEN: ${{ secrets.TEMPEST_TOKEN }}
+          TEMPEST_STATION_ID: ${{ vars.TEMPEST_STATION_ID || secrets.TEMPEST_STATION_ID }}
           STATION_NAME: ${{ vars.STATION_NAME }}
           STATION_TAGLINE: ${{ vars.STATION_TAGLINE }}
           LATITUDE: ${{ vars.LATITUDE }}
@@ -67,17 +79,10 @@ jobs:
           RADAR_PROVIDER: ${{ vars.RADAR_PROVIDER }}
           RADAR_ZOOM: ${{ vars.RADAR_ZOOM }}
           THEME: ${{ vars.THEME }}
+          BACKGROUND: ${{ vars.BACKGROUND }}
+          SKY_DATA: ${{ vars.SKY_DATA }}
           FOOTER_LINKS: ${{ vars.FOOTER_LINKS }}
           VORTEX_VERSION: ${{ github.sha }}
-
-      - name: Demo data (no keys configured)
-        if: ${{ env.HAS_KEYS != 'true' }}
-        run: node scripts/demo-data.js _site
-        env:
-          STATION_NAME: ${{ vars.STATION_NAME }}
-          LATITUDE: ${{ vars.LATITUDE }}
-          LONGITUDE: ${{ vars.LONGITUDE }}
-          TIMEZONE: ${{ vars.TIMEZONE }}
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

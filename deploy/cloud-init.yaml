@@ -14,10 +14,11 @@ write_files:
   - path: /etc/vortex/vortex.env
     permissions: "0640"
     content: |
+      # ambient | ecowitt | wunderground | weatherlink | tempest | openmeteo | local | demo
       DATA_SOURCE=ambient
       AMBIENT_API_KEY=
       AMBIENT_APPLICATION_KEY=
-      AMBIENT_MAC_ADDRESS=
+      # See .env.example in the repo for the other providers' settings
       STATION_NAME=
       LATITUDE=
       LONGITUDE=

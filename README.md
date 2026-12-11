@@ -1,8 +1,9 @@
 # Vortex
 
-An ambient, wall-display-friendly dashboard for **Ambient Weather** stations
-(and other stations that upload with the Ecowitt or Wunderground protocol),
-with free animated radar, NWS alerts and forecast.
+An ambient, wall-display-friendly weather dashboard for your personal
+weather station (Ambient Weather, Ecowitt, Davis, Tempest, or anything that
+reports to Weather Underground, or no station at all), with a live animated
+sky that matches the weather, free radar, and NWS alerts and forecast.
 
 Run it however suits you:
 
@@ -21,33 +22,49 @@ Run it however suits you:
 - Sun & UV with sunrise and sunset, indoor conditions, air quality (PM2.5 → AQI), lightning (shown only if your station reports them)
 - Interactive 24 h charts: temperature/dew point, wind/gust, pressure, rain, solar/UV
 - **NWS alerts banner and forecast** (US locations)
-- Background colour follows the temperature and dims at night; rain or snow animates while it's falling
+- **Weather background**: an animated sky matching what's happening now (sun and moon at
+  their real position and phase, stars, drifting clouds, rain, snow, lightning, fog, wind),
+  or your own photos per condition ([how](web/backgrounds/README.md)). Visitors can switch
+  to a temperature-coloured or plain background.
 - °F/°C toggle, full-screen button, `?kiosk` mode for wall displays ([kiosk notes](deploy/kiosk.md))
 
 No accounts or keys are needed for radar, maps or forecasts.
 
-## Getting your station's data in
+## Supported stations
 
-Pick one with `DATA_SOURCE`:
+Set `DATA_SOURCE` (or just fill in one provider's keys and it's picked automatically):
 
-- **`ambient`** — polls the Ambient Weather cloud. Create an API key and an
-  application key at <https://ambientweather.net/account> and set
-  `AMBIENT_API_KEY` and `AMBIENT_APPLICATION_KEY`. History is back-filled
-  from the cloud on start-up.
-- **`local`** — no cloud. In the **awnet** app (or WS View for Ecowitt
-  consoles) open *Customized* server settings and enter:
-  - Server/IP: the address of the machine running Vortex
-  - Port: `8080`
-  - Path: `/data/report/?` (Ambient protocol) or `/data/report/` (Ecowitt protocol)
-  - Interval: 16–60 s
+| `DATA_SOURCE` | Stations | What you need | History on start-up |
+| --- | --- | --- | --- |
+| `ambient` | Ambient Weather | API key + application key from [ambientweather.net/account](https://ambientweather.net/account) | 24 h |
+| `ecowitt` | Ecowitt and Fine Offset rebrands (Froggit, Sainlogic, Misol…) | Application key, API key and MAC from [ecowitt.net](https://www.ecowitt.net) | 24 h |
+| `wunderground` | **Any brand that uploads to Weather Underground** (AcuRite, La Crosse, Davis, WeeWX, Meteobridge…) | Free PWS API key from [wunderground.com/member/api-keys](https://www.wunderground.com/member/api-keys) + station ID | 24 h |
+| `weatherlink` | Davis Vantage Pro2 / Vue via WeatherLink Live, Console or EnviroMonitor | v2 API key + secret and station ID from [weatherlink.com](https://www.weatherlink.com/account) | 24 h with WeatherLink Pro |
+| `tempest` | WeatherFlow Tempest | Personal access token from [tempestwx.com/settings/tokens](https://tempestwx.com/settings/tokens) + station ID | 24 h |
+| `openmeteo` | **No station needed**: model data for any location | `LATITUDE` and `LONGITUDE` | 24 h |
+| `local` | Anything that can upload to a custom server (see below) | Nothing: no cloud, no keys | builds up as it runs |
+| `demo` | Generated data | Nothing | 24 h |
 
-  Wunderground-protocol uploads to `/weatherstation/updateweatherstation.php` work too.
-  Set `INGEST_PASSKEY` to only accept uploads with that PASSKEY / station ID.
-- **`both`** — cloud and local together.
-- **`demo`** — generated data, to try it out.
+### Local uploads (no cloud)
+
+Many consoles and gateways can send readings straight to Vortex on your LAN.
+Use `DATA_SOURCE=local`, or `LOCAL_INGEST=true` to combine with a cloud provider.
+
+| Station / software | Setting | Value |
+| --- | --- | --- |
+| Ambient Weather (awnet app → *Customized*) | Protocol Ambient Weather, Path | `/data/report/?` |
+| Ecowitt / Fine Offset (WS View Plus → *Customized*) | Protocol Ecowitt, Path | `/data/report/` |
+| Anything that speaks the Weather Underground upload protocol (WeeWX, Cumulus, Meteobridge, many consoles) | Upload URL | `http://<vortex-host>:8080/weatherstation/updateweatherstation.php` |
+
+Server/IP is the machine running Vortex, port `8080`, interval 16–60 s.
+Set `INGEST_PASSKEY` to only accept uploads with that PASSKEY / station ID.
+
+Adding another provider is one file in [`server/providers/`](server/providers/):
+export `current()` and `history()` returning readings with Ambient-style field
+names (`tempf`, `humidity`, `windspeedmph`, …) and register it in `index.js`.
 
 All settings are in [`.env.example`](.env.example). Blank station name and
-location fall back to what's saved on your Ambient account. Published
+location fall back to what your provider has on file for the station. Published
 coordinates are rounded to about 1 km (`COORD_PRECISION`).
 
 ## Docker
@@ -101,11 +118,14 @@ keys stay in repository secrets; the browser only gets the JSON snapshot.
 
 1. Fork or use this repo. **Settings → Pages → Source: GitHub Actions.**
 2. **Settings → Secrets and variables → Actions**
-   - Secrets: `AMBIENT_API_KEY`, `AMBIENT_APPLICATION_KEY` (optional `AMBIENT_MAC_ADDRESS`)
-   - Variables (all optional): `STATION_NAME`, `STATION_TAGLINE`, `LATITUDE`, `LONGITUDE`,
-     `TIMEZONE`, `UNITS`, `RADAR_PROVIDER`, `RADAR_ZOOM`, `THEME`, `FOOTER_LINKS`,
-     `PAGES_CNAME`, `REMOTE_API_URL`
-3. Run the **Pages** workflow (Actions tab). Without keys it publishes demo data.
+   - Secrets: your provider's keys, named as in [`.env.example`](.env.example)
+     (e.g. `AMBIENT_API_KEY` + `AMBIENT_APPLICATION_KEY`, or `TEMPEST_TOKEN` + `TEMPEST_STATION_ID`)
+   - Variables (all optional): `DATA_SOURCE`, `STATION_NAME`, `STATION_TAGLINE`, `LATITUDE`, `LONGITUDE`,
+     `TIMEZONE`, `UNITS`, `RADAR_PROVIDER`, `RADAR_ZOOM`, `THEME`, `BACKGROUND`, `SKY_DATA`,
+     `FOOTER_LINKS`, `PAGES_CNAME`, `REMOTE_API_URL`
+3. Optional: commit background photos to `web/backgrounds/` ([naming](web/backgrounds/README.md)).
+4. Run the **Pages** workflow (Actions tab). Without keys it publishes demo data.
+   (`local` uploads need a running server, so they don't apply to Pages alone.)
 
 ### Custom domain (e.g. `weather.kd2yfy.net`)
 
@@ -138,11 +158,12 @@ front end is plain ES modules (Leaflet is vendored in `web/vendor`).
 | `GET /api/current.json` | latest reading (Ambient field names, imperial units) |
 | `GET /api/history.json?hours=24` | readings at ≥1-minute spacing |
 | `GET /healthz` | health and data age |
-| `GET/POST /data/report/` | station uploads (Ambient / Ecowitt) |
+| `GET/POST /data/report/`, `/weatherstation/updateweatherstation.php` | station uploads (Ambient / Ecowitt / WU protocols) |
 
 ## Credits
 
-Radar © [RainViewer](https://www.rainviewer.com/) or NOAA NEXRAD via Iowa
+Sky conditions and the no-station option use [Open-Meteo](https://open-meteo.com/)
+(free for non-commercial use). Radar © [RainViewer](https://www.rainviewer.com/) or NOAA NEXRAD via Iowa
 Environmental Mesonet. Maps © [OpenStreetMap](https://www.openstreetmap.org/copyright)
 contributors, © [CARTO](https://carto.com/attributions). Forecasts and alerts
 from the [National Weather Service](https://www.weather.gov/). Map rendering by

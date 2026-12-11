@@ -9,7 +9,9 @@ Useful URL options (combine with `&`):
 | --- | --- |
 | `?kiosk` | hide controls and cursor |
 | `?units=metric` | force metric (or `imperial`) |
-| `?theme=light` | light theme |
+| `?bg=weather` | background: `weather`, `temperature` or `minimal` |
+| `?scene=storm` | preview a weather scene (`clear-day`, `clear-night`, `partly-day`, `cloudy`, `rain`, `snow`, `storm`, `fog`, `wind`) |
+| `?theme=light` | light theme (plain background only) |
 | `?api=https://host/api/` | read data from another Vortex server |
 
 ## Raspberry Pi (Raspberry Pi OS with desktop)

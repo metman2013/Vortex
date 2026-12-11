@@ -1,9 +1,11 @@
 // Vortex dashboard
 
-import { makeFormatter, compassDir, beaufort, uvInfo, pm25ToAqi, aqiInfo, comfort, describe } from './units.js';
+import { makeFormatter, compassDir, beaufort, uvInfo, pm25ToAqi, aqiInfo, comfort } from './units.js';
+import { classify, feelWord, photoFor } from './conditions.js';
+import { Scene } from './scene.js';
 import { sparkline, TimeChart } from './charts.js';
 import { Radar } from './radar.js';
-import { sunTimes, isDaytime } from './sun.js';
+import { sunTimes, isDaytime, sunPosition, moonPhase } from './sun.js';
 import { loadAlerts, loadForecast } from './nws.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,7 +14,9 @@ const env = window.VORTEX_ENV || {};
 let apiBase = qs.get('api') || env.apiBase || 'api/';
 if (!apiBase.endsWith('/')) apiBase += '/';
 
-const state = { config: {}, current: null, updated: 0, history: [], fmt: makeFormatter('imperial'), tz: undefined, chart: 'temp', windAngle: null, avgAngle: null };
+const BG_MODES = ['weather', 'temperature', 'minimal'];
+const BG_LABEL = { weather: 'Weather', temperature: 'Temp', minimal: 'Plain' };
+const state = { sky: null, scene: null, bg: 'weather', cond: null, config: {}, current: null, updated: 0, history: [], fmt: makeFormatter('imperial'), tz: undefined, chart: 'temp', windAngle: null, avgAngle: null };
 
 // ------------------------------------------------------------------ fetch
 async function getJSON(name) {
@@ -57,9 +61,73 @@ function applyTheme() {
   root.setProperty('--hue', hue);
   root.setProperty('--night', day ? 0 : 1);
   const pref = qs.get('theme') || state.config.theme || 'auto';
-  const theme = pref === 'auto' ? 'dark' : pref; // ambient displays look best dark; "light" is opt-in
+  // Ambient displays look best dark; "light" is opt-in and only for the plain background.
+  const theme = pref === 'light' && state.bg !== 'weather' ? 'light' : 'dark';
   document.documentElement.dataset.theme = theme;
+  updateScene(day);
   return day;
+}
+
+// ------------------------------------------------------------------ weather scene
+const FORCED = qs.get('scene'); // preview a scene: ?scene=storm | rain | snow | fog | wind | cloudy | partly | clear
+
+function currentConditions(day) {
+  const { latitude: lat, longitude: lon } = state.config;
+  const sp = sunPosition(new Date(), lat, lon);
+  const cond = classify(state.current || {}, { day, sunElevation: sp?.elevation, sky: state.sky });
+  if (FORCED) {
+    const base = FORCED.replace(/-(day|night)$/, '');
+    const dayF = /-night$/.test(FORCED) ? false : /-day$/.test(FORCED) ? true : day;
+    const presets = { clear: [0.05, 0], partly: [0.5, 0], cloudy: [0.95, 0], rain: [0.95, 0.6], storm: [1, 0.8], snow: [0.95, 0.6], fog: [0.9, 0.7], wind: [0.4, 0.8] };
+    const [cloud, intensity] = presets[base] || presets.clear;
+    const labels = { clear: dayF ? 'Sunny' : 'Clear', partly: 'Partly cloudy', cloudy: 'Overcast', rain: 'Rain', storm: 'Thunderstorm', snow: 'Snow', fog: 'Fog', wind: 'Windy' };
+    Object.assign(cond, { scene: ['clear', 'partly'].includes(base) ? `${base}-${dayF ? 'day' : 'night'}` : base, cloud, intensity, day: dayF, label: labels[base] || base });
+    // Put the sun somewhere sensible for the preview.
+    return { cond, sp: dayF ? { elevation: 38, azimuth: 205 } : { elevation: -30, azimuth: 0 } };
+    if (base === 'wind') cond.wind = 28;
+  }
+  return { cond, sp };
+}
+
+function updateScene(day) {
+  const { cond, sp } = currentConditions(day);
+  state.cond = cond;
+  if (state.bg !== 'weather') return;
+  if (!state.scene) state.scene = new Scene($('scene'), document.querySelector('.sky'));
+  const astro = { sunElevation: sp?.elevation ?? (cond.day ? 35 : -30), sunAzimuth: sp?.azimuth ?? 180, moonPhase: moonPhase(new Date()) };
+  state.scene.set(cond, astro, photoFor(cond, state.config.backgrounds || {}));
+  state.scene.start();
+}
+
+function setBackground(mode) {
+  state.bg = BG_MODES.includes(mode) ? mode : 'weather';
+  localStorage.setItem('vortex-bg', state.bg);
+  document.body.classList.remove(...BG_MODES.map((m) => `bg-${m}`));
+  document.body.classList.add(`bg-${state.bg}`);
+  set('btn-bg', BG_LABEL[state.bg]);
+  if (state.bg !== 'weather' && state.scene) {
+    state.scene.stop();
+    const sky = document.querySelector('.sky');
+    sky.style.backgroundImage = ''; sky.classList.remove('photo'); state.scene.photo = undefined;
+  }
+  applyTheme();
+}
+
+// Cloud cover / weather code from Open-Meteo (free, no key): stations can't see clouds.
+async function refreshSky() {
+  const { latitude: lat, longitude: lon, skyData } = state.config;
+  if (skyData === false || !fin(lat) || !fin(lon)) return;
+  if (fin(state.current?.cloud_cover)) return; // provider already supplies it
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=cloud_cover,weather_code,is_day&forecast_days=1`);
+    if (!res.ok) throw new Error(res.status);
+    const j = await res.json();
+    state.sky = { cloud_cover: j.current?.cloud_cover, weather_code: j.current?.weather_code };
+    $('sky-credit').hidden = false;
+    applyTheme();
+  } catch (e) {
+    console.info('Sky data unavailable:', e.message);
+  }
 }
 
 // ------------------------------------------------------------------ compass
@@ -98,7 +166,8 @@ function renderCurrent() {
   set('feels', f.fTempU(d.feelsLike));
   set('dew', f.fTempU(d.dewPoint));
   set('hum-mini', fin(d.humidity) ? `${d.humidity}%` : '--');
-  set('condition', describe(d, day));
+  const cond = state.cond || {};
+  set('condition', [cond.label, feelWord(d.tempf)].filter(Boolean).join(' · ') || '—');
   const t1h = valueAt(state.history, 3600e3, 'tempf');
   if (fin(t1h) && fin(d.tempf)) {
     const diff = f.temp(d.tempf) - f.temp(t1h);
@@ -158,7 +227,6 @@ function renderCurrent() {
   set('rain-year', f.fRain(d.yearlyrainin));
   $('rain-fill').style.height = `${Math.min(100, ((d.dailyrainin || 0) / 2) * 100)}%`;
   $('tile-rain').hidden = !fin(d.dailyrainin) && !fin(d.hourlyrainin);
-  rainFx(d.hourlyrainin || 0, d.tempf);
 
   // Sun & UV
   const uv = uvInfo(d.uv);
@@ -256,35 +324,6 @@ function renderChart() {
   $('chart-legend').innerHTML = series.map((s) => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join('');
 }
 
-// ------------------------------------------------------------------ rain effect
-let rainAnim = null;
-function rainFx(rateIn, tempF) {
-  const canvas = $('rain-fx');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!rateIn || reduce) { if (rainAnim) { cancelAnimationFrame(rainAnim.raf); rainAnim = null; canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); } return; }
-  const snow = tempF <= 33;
-  const count = Math.min(350, 60 + rateIn * 600);
-  if (rainAnim && rainAnim.count === count && rainAnim.snow === snow) return;
-  if (rainAnim) cancelAnimationFrame(rainAnim.raf);
-  const ctx = canvas.getContext('2d');
-  const drops = Array.from({ length: count }, () => ({ x: Math.random(), y: Math.random(), v: 0.6 + Math.random() * 0.8 }));
-  rainAnim = { count, snow };
-  const frame = () => {
-    canvas.width = innerWidth; canvas.height = innerHeight;
-    ctx.strokeStyle = snow ? 'rgba(255,255,255,.55)' : 'rgba(170,210,255,.28)';
-    ctx.fillStyle = 'rgba(255,255,255,.6)';
-    ctx.lineWidth = 1;
-    for (const d of drops) {
-      d.y += (snow ? 0.0015 : 0.012) * d.v; d.x += snow ? Math.sin(d.y * 20) * 0.0006 : -0.002 * d.v;
-      if (d.y > 1) { d.y = -0.05; d.x = Math.random() * 1.1; }
-      const x = d.x * canvas.width, y = d.y * canvas.height;
-      if (snow) { ctx.beginPath(); ctx.arc(x, y, 1.6 * d.v, 0, 7); ctx.fill(); } else { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 14 * d.v); ctx.stroke(); }
-    }
-    rainAnim.raf = requestAnimationFrame(frame);
-  };
-  frame();
-}
-
 // ------------------------------------------------------------------ loops
 async function refreshCurrent() {
   try {
@@ -359,6 +398,9 @@ async function boot() {
     renderChart();
   }));
 
+  setBackground(qs.get('bg') || localStorage.getItem('vortex-bg') || c.background || 'weather');
+  $('btn-bg').addEventListener('click', () => setBackground(BG_MODES[(BG_MODES.indexOf(state.bg) + 1) % BG_MODES.length]));
+
   const units = qs.get('units') || localStorage.getItem('vortex-units') || c.units || 'imperial';
   state.fmt = makeFormatter(units);
   set('btn-units', units === 'metric' ? '°C' : '°F');
@@ -375,6 +417,9 @@ async function boot() {
   const live = (c.mode || 'live') === 'live';
   setInterval(refreshCurrent, live ? 30e3 : 120e3);
   setInterval(refreshHistory, 5 * 60e3);
+  refreshSky();
+  setInterval(refreshSky, 15 * 60e3);
+  setInterval(() => applyTheme(), 60e3); // sun and moon keep moving
 
   // Radar
   const radarCfg = c.radar || { enabled: true };

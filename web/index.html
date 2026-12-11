@@ -15,7 +15,7 @@
 <body>
   <div class="sky" aria-hidden="true">
     <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
-    <canvas id="rain-fx"></canvas>
+    <canvas id="scene"></canvas>
   </div>
 
   <header class="topbar">
@@ -35,6 +35,7 @@
       <div id="clock-date" class="muted"></div>
     </div>
     <div class="tools">
+      <button id="btn-bg" class="pill" title="Background: weather scene, temperature colours or plain">Weather</button>
       <button id="btn-units" class="pill" title="Switch units">°F</button>
       <button id="btn-full" class="icon-btn" title="Full screen" aria-label="Full screen">
         <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
@@ -208,6 +209,7 @@
   <footer class="foot muted">
     <span>Powered by <a href="https://github.com/metman2013/Vortex">Vortex</a></span>
     <span id="foot-links"></span>
+    <span id="sky-credit" hidden>Sky data <a href="https://open-meteo.com/">Open-Meteo</a></span>
     <span>Radar <a id="radar-credit" href="https://www.rainviewer.com/">RainViewer</a> · Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, © <a href="https://carto.com/attributions">CARTO</a></span>
   </footer>
 

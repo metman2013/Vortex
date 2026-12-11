@@ -8,13 +8,8 @@ export function loadConfig(env = process.env) {
   return {
     port: num(env.PORT, 8080),
     dataDir: env.DATA_DIR || './data',
-    source: (env.DATA_SOURCE || (env.AMBIENT_API_KEY ? 'ambient' : 'local')).toLowerCase(), // ambient | local | both
-    ambient: {
-      apiKey: env.AMBIENT_API_KEY || '',
-      applicationKey: env.AMBIENT_APPLICATION_KEY || '',
-      macAddress: env.AMBIENT_MAC_ADDRESS || '',
-      pollSeconds: Math.max(30, num(env.AMBIENT_POLL_SECONDS, 60)),
-    },
+    // Seconds between cloud polls; 0 = the provider's default.
+    pollSeconds: num(env.POLL_SECONDS, num(env.AMBIENT_POLL_SECONDS, 0)),
     ingestPasskey: env.INGEST_PASSKEY || '',
     historyHours: Math.min(168, Math.max(6, num(env.HISTORY_HOURS, 48))),
     corsOrigin: env.CORS_ORIGIN || '*',
@@ -33,6 +28,10 @@ export function loadConfig(env = process.env) {
       nwsAlerts: bool(env.NWS_ALERTS, true),
       nwsForecast: bool(env.NWS_FORECAST, true),
       theme: (env.THEME || 'auto').toLowerCase(),
+      // weather: animated scene matching current conditions | temperature: colour by temperature | minimal
+      background: (env.BACKGROUND || 'weather').toLowerCase(),
+      // Use Open-Meteo (free, no key) for cloud cover / fog / snow, which stations can't measure.
+      skyData: bool(env.SKY_DATA, true),
       // Decimal places of lat/lon shown publicly (2 ≈ 1 km). Radar/forecast don't need more.
       coordPrecision: Math.min(5, Math.max(0, num(env.COORD_PRECISION, 2))),
       links: (env.FOOTER_LINKS || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
@@ -43,19 +42,22 @@ export function loadConfig(env = process.env) {
   };
 }
 
-/** Station info merged with config, safe for the browser. */
-export function publicConfig(cfg, station, current) {
+/**
+ * Station info merged with config, safe for the browser.
+ * info: { name, location, latitude, longitude, elevation, timezone } from the provider.
+ */
+export function publicConfig(cfg, info = {}, extra = {}) {
   const p = structuredClone(cfg.public);
-  const loc = station?.info?.coords;
-  if (p.latitude === undefined && loc?.coords?.lat !== undefined) p.latitude = loc.coords.lat;
-  if (p.longitude === undefined && loc?.coords?.lon !== undefined) p.longitude = loc.coords.lon;
-  if (!p.stationName) p.stationName = station?.info?.name || 'Vortex Weather';
-  if (!p.tagline && loc?.location) p.tagline = loc.location;
-  if (!p.timezone && current?.tz) p.timezone = current.tz;
-  if (p.elevation === undefined && loc?.elevation !== undefined) p.elevation = Math.round(loc.elevation);
+  info = info || {};
+  if (p.latitude === undefined && isFinite(info.latitude)) p.latitude = Number(info.latitude);
+  if (p.longitude === undefined && isFinite(info.longitude)) p.longitude = Number(info.longitude);
+  if (!p.stationName) p.stationName = info.name || 'Vortex Weather';
+  if (!p.tagline && info.location) p.tagline = info.location;
+  if (!p.timezone && info.timezone) p.timezone = info.timezone;
+  if (p.elevation === undefined && isFinite(info.elevation)) p.elevation = Math.round(info.elevation);
   const f = 10 ** p.coordPrecision;
   if (p.latitude !== undefined) p.latitude = Math.round(p.latitude * f) / f;
   if (p.longitude !== undefined) p.longitude = Math.round(p.longitude * f) / f;
   delete p.coordPrecision;
-  return p;
+  return { ...p, ...extra };
 }

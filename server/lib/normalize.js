@@ -101,7 +101,7 @@ export function normalizeRecord(raw) {
 export function slimForHistory(r) {
   const keep = ['dateutc', 'tempf', 'dewPoint', 'feelsLike', 'humidity', 'windspeedmph',
     'windgustmph', 'winddir', 'baromrelin', 'hourlyrainin', 'dailyrainin', 'solarradiation',
-    'uv', 'tempinf', 'humidityin', 'pm25', 'aqi_pm25'];
+    'uv', 'tempinf', 'humidityin', 'pm25', 'aqi_pm25', 'cloud_cover', 'weather_code'];
   const o = {};
   for (const k of keep) if (r[k] !== undefined) o[k] = r[k];
   return o;

@@ -56,8 +56,17 @@ b { font-weight: 600; }
   50% { transform: translate(6vw, 4vh) scale(1.12); }
   100% { transform: translate(-4vw, 8vh) scale(.95); }
 }
-#rain-fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.sky.photo { background-size: cover; background-position: center; }
 @media (prefers-reduced-motion: reduce) { .blob { animation: none; } }
+
+/* background modes */
+body:not(.bg-temperature) .blob { display: none; }
+body.bg-weather #scene { display: block; }
+body.bg-weather { --card: hsl(222 45% 9% / .5); --card-border: hsl(0 0% 100% / .12); }
+body.bg-weather .topbar, body.bg-weather .foot { text-shadow: 0 1px 8px #000a; }
+body.bg-minimal .sky { background: linear-gradient(160deg, #0a1020, #111a30); }
+body.bg-minimal .card { animation: none; }
 
 /* ---------- top bar ---------- */
 .topbar {

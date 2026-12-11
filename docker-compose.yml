@@ -13,6 +13,8 @@ services:
       - "${VORTEX_PORT:-8080}:8080"
     volumes:
       - vortex-data:/data
+      # Optional custom background photos (rain.jpg, clear-night.jpg, ...):
+      # - ./backgrounds:/data/backgrounds:ro
 
 volumes:
   vortex-data:

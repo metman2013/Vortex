@@ -29,3 +29,27 @@ export function isDaytime(now, lat, lon) {
   if (s.polar) return s.polar === 'day';
   return now >= s.sunrise && now < s.sunset;
 }
+
+/** Sun elevation and azimuth in degrees (low-precision, fine for visuals). */
+export function sunPosition(date, lat, lon) {
+  if (!isFinite(lat) || !isFinite(lon)) return null;
+  const d = date.getTime() / 86400000 + 2440587.5 - 2451545.0;
+  const g = (357.529 + 0.98560028 * d) * rad;
+  const q = 280.459 + 0.98564736 * d;
+  const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+  const e = (23.439 - 0.00000036 * d) * rad;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+  const dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+  const H = ((gmst * 15 + lon) * rad) - ra;
+  const la = lat * rad;
+  const elev = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H));
+  const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+  return { elevation: elev / rad, azimuth: ((az / rad) + 360) % 360 };
+}
+
+/** Moon age as a fraction of the synodic month (0 = new, 0.5 = full). */
+export function moonPhase(date) {
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  return (((jd - 2451550.1) / 29.530588853) % 1 + 1) % 1;
+}

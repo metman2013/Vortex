@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: for f in server/*.js server/lib/*.js scripts/*.js web/js/*.js; do node --check "$f"; done
+      - run: for f in server/*.js server/lib/*.js server/providers/*.js scripts/*.js web/js/*.js; do node --check "$f"; done
       - run: bash -n deploy/install.sh
 
   image:
