@@ -122,8 +122,8 @@ front end is plain ES modules (Leaflet is vendored in `web/vendor`).
 
 Sky conditions and the no-station option use [Open-Meteo](https://open-meteo.com/)
 (free for non-commercial use). Radar © [RainViewer](https://www.rainviewer.com/) or NOAA NEXRAD via Iowa
-Environmental Mesonet. Maps © [OpenStreetMap](https://www.openstreetmap.org/copyright)
-contributors, © [CARTO](https://carto.com/attributions). Forecasts and alerts
+Environmental Mesonet. Maps © [Esri](https://www.esri.com/), HERE, Garmin,
+[OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Forecasts and alerts
 from the [National Weather Service](https://www.weather.gov/). Map rendering by
 [Leaflet](https://leafletjs.com/).
 

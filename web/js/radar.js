@@ -1,16 +1,16 @@
 // Animated radar using free sources:
 //  - RainViewer (global): https://www.rainviewer.com/api.html
 //  - NEXRAD composite via Iowa Environmental Mesonet (US only)
-// Base map: CARTO dark/light tiles with OpenStreetMap data.
+// Base map: Esri gray canvas tiles (no API key), labels as a separate layer.
 
-/* global L */
-
+const ESRI = (name) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${name}/MapServer/tile/{z}/{y}/{x}`;
 const BASE = {
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',
-  darkLabels: 'https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png',
-  light: 'https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',
-  lightLabels: 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png',
+  dark: ESRI('World_Dark_Gray_Base'),
+  darkLabels: ESRI('World_Dark_Gray_Reference'),
+  light: ESRI('World_Light_Gray_Base'),
+  lightLabels: ESRI('World_Light_Gray_Reference'),
 };
+const BASE_OPTS = { maxZoom: 19, maxNativeZoom: 16 };
 
 async function rainviewerFrames() {
   const res = await fetch('https://api.rainviewer.com/public/weather-maps.json', { cache: 'no-store' });
@@ -57,10 +57,10 @@ export class Radar {
     }).setView(center, isFinite(lat) ? zoom : 4);
     L.control.zoom({ position: 'topright' }).addTo(this.map);
     const light = theme === 'light';
-    this.base = L.tileLayer(light ? BASE.light : BASE.dark, { subdomains: 'abcd', maxZoom: 19 }).addTo(this.map);
+    this.base = L.tileLayer(light ? BASE.light : BASE.dark, BASE_OPTS).addTo(this.map);
     this.map.createPane('labels').style.zIndex = 450;
     this.map.getPane('labels').style.pointerEvents = 'none';
-    this.labels = L.tileLayer(light ? BASE.lightLabels : BASE.darkLabels, { subdomains: 'abcd', pane: 'labels', maxZoom: 19 }).addTo(this.map);
+    this.labels = L.tileLayer(light ? BASE.lightLabels : BASE.darkLabels, { ...BASE_OPTS, pane: 'labels' }).addTo(this.map);
 
     if (isFinite(lat)) {
       L.marker(center, { icon: L.divIcon({ className: '', html: '<div class="station-pin"></div>', iconSize: [14, 14] }), interactive: false }).addTo(this.map);
