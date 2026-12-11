@@ -1,0 +1,116 @@
+# Builds the Vortex Android app (an .apk you install directly; not on Google Play).
+# It opens your Vortex site full screen. Which site:
+#   1. repository variable ANDROID_URL, e.g. https://vortex.example.com/ or http://192.168.1.20:8080/
+#   2. otherwise https://<PAGES_CNAME>/ if that variable is set
+#   3. otherwise https://<owner>.github.io/<repo>/
+# The address can also be changed in the app (long-press its icon -> Site address).
+#
+# Signing: add these repository secrets so each new version installs over the
+# last one (see docs/install-android.md):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS
+#   (and ANDROID_KEY_PASSWORD if the key's password differs from the keystore's)
+# Without them the APK is signed with a throw-away debug key, so updating means
+# uninstalling the previous version first.
+#
+# Run it from the Actions tab, or push/release a v1.2.3 tag to attach the APK
+# to that GitHub Release (the Release workflow starts it for you).
+name: Android app
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version and site address
+        id: cfg
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          IFS=.- read -r ma mi pa _ <<< "$version"
+          code=$(( ${ma:-0} * 10000 + ${mi:-0} * 100 + ${pa:-0} ))
+          [ "$code" -gt 0 ] || code=1
+          url="$ANDROID_URL"
+          if [ -z "$url" ] && [ -n "$PAGES_CNAME" ]; then url="https://$PAGES_CNAME/"; fi
+          if [ -z "$url" ]; then
+            owner="${GITHUB_REPOSITORY%%/*}"; repo="${GITHUB_REPOSITORY#*/}"
+            url="https://${owner,,}.github.io/${repo}/"
+          fi
+          echo "Building Vortex $version (code $code) for $url"
+          {
+            echo "version=$version"
+            echo "code=$code"
+            echo "url=$url"
+          } >> "$GITHUB_OUTPUT"
+        env:
+          ANDROID_URL: ${{ vars.ANDROID_URL }}
+          PAGES_CNAME: ${{ vars.PAGES_CNAME }}
+
+      - name: Signing key
+        shell: bash
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/vortex.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/vortex.jks" >> "$GITHUB_ENV"
+            echo "Signing with the release key"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: signing with a debug key. Installing this APK over an earlier one will fail; uninstall the old one first, or add a signing key (docs/install-android.md)."
+          fi
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+      - name: Build
+        run: ./gradlew --no-daemon assembleRelease -PvortexUrl="$URL" -PvortexVersion="$VERSION" -PvortexVersionCode="$CODE"
+        env:
+          URL: ${{ steps.cfg.outputs.url }}
+          VERSION: ${{ steps.cfg.outputs.version }}
+          CODE: ${{ steps.cfg.outputs.code }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk "../out/Vortex-Weather-${VERSION}-android.apk"
+          ls -la ../out
+        env:
+          VERSION: ${{ steps.cfg.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vortex-Android
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
+          generate_release_notes: true

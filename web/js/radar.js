@@ -53,6 +53,8 @@ export class Radar {
     const center = isFinite(lat) && isFinite(lon) ? [lat, lon] : [39.8, -98.6];
     this.map = L.map(this.el, {
       zoomControl: false, attributionControl: true, scrollWheelZoom: false, worldCopyJump: true,
+      // On touch screens one finger scrolls the page; the map pans only when expanded.
+      dragging: !L.Browser.mobile,
       maxZoom: 10, minZoom: 3,
     }).setView(center, isFinite(lat) ? zoom : 4);
     L.control.zoom({ position: 'topright' }).addTo(this.map);
@@ -72,8 +74,10 @@ export class Radar {
 
     this.playBtn.addEventListener('click', () => this.toggle());
     this.expandBtn.addEventListener('click', () => {
-      this.card.classList.toggle('expanded');
-      this.map.scrollWheelZoom[this.card.classList.contains('expanded') ? 'enable' : 'disable']();
+      const expanded = this.card.classList.toggle('expanded');
+      document.body.classList.toggle('radar-open', expanded);
+      this.map.scrollWheelZoom[expanded ? 'enable' : 'disable']();
+      if (L.Browser.mobile) this.map.dragging[expanded ? 'enable' : 'disable']();
       setTimeout(() => this.map.invalidateSize(), 50);
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.card.classList.contains('expanded')) this.expandBtn.click(); });

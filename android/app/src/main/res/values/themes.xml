@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Vortex" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/vortex_bg</item>
+        <item name="android:colorPrimary">@color/vortex_bg</item>
+        <item name="android:colorPrimaryDark">@color/vortex_bg</item>
+        <item name="android:colorAccent">#5EEAD4</item>
+        <item name="android:statusBarColor">@color/vortex_bg</item>
+        <item name="android:navigationBarColor">@color/vortex_bg</item>
+    </style>
+</resources>

@@ -9,6 +9,7 @@ dashboard and work with the same weather stations.
 | [Docker & Portainer](install-docker.md) | home servers, NAS, existing Docker hosts | live (every 30 s) | Docker |
 | [GitHub Pages](install-github-pages.md) | a free public website on your own domain | snapshots (~10 min) | a GitHub account |
 | [Desktop app](install-desktop.md) | a Windows PC, Mac or Linux desktop; wall displays | live (every 30 s) | nothing else |
+| [Phone & Android app](install-android.md) | your phone's home screen (Android or iPhone) | whatever your site shows | a Vortex site from one of the above |
 
 You can combine them, for example Docker at home receiving your station's
 uploads, with GitHub Pages reading live data from it.
@@ -31,6 +32,7 @@ Pushing to `main` only builds test versions. Publishing a **GitHub Release**
 | Docker / Portainer | `:latest` (and `:1.0.0`) are published; `docker compose pull && docker compose up -d` or *Re-pull image* in Portainer picks it up |
 | Linux VM | re-running the installer installs the latest release |
 | Desktop app | Windows, macOS and Linux installers are built and attached to the release |
+| Android app | the `.apk` is built and attached to the release |
 
 **To release:** repository page → **Releases** → **Draft a new release** →
 **Choose a tag** → type the new version (e.g. `v1.0.0`) → **Create new tag** →

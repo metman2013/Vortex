@@ -141,12 +141,52 @@ body.bg-minimal .card { animation: none; }
   .tiles { grid-column: span 12; }
 }
 @media (max-width: 720px) {
-  .grid { grid-template-columns: 1fr; }
+  :root { --gap: 12px; --radius: 18px; }
+  .grid { grid-template-columns: 1fr; padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
   .hero, .wind, .radar, .tiles, .charts, .forecast { grid-column: 1 / -1; }
-  .topbar { grid-template-columns: 1fr auto; }
+  /* Header: name on its own row, then status + buttons */
+  .topbar {
+    grid-template-columns: 1fr auto; grid-template-areas: "brand brand" "status tools"; gap: 10px 12px;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left));
+  }
+  .brand { grid-area: brand; }
+  .status { grid-area: status; min-width: 0; }
+  .status #updated { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tools { grid-area: tools; }
   .clock { display: none; }
-  .status { grid-column: 1 / -1; order: 3; }
+  .logo { width: 34px; height: 34px; }
+  .brand h1 { font-size: 1.2rem; }
+  .alerts { padding: 8px 12px 0; }
+  .card { padding: 16px; }
+  .radar { min-height: 0; }
+  #radar-map { flex: none; height: 56vh; max-height: 420px; min-height: 260px; }
+  .radar.expanded #radar-map { flex: 1; height: auto; max-height: none; }
+  .radar.expanded {
+    inset: 0; border-radius: 0;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tile-rain, #tile-sun { grid-column: 1 / -1; }
+  .tile { min-height: 0; }
+  .value { font-size: 1.75rem; }
+  .ring-gauge { width: 92px; height: 92px; }
+  .chart-box { height: 220px; }
+  .forecast-strip { grid-auto-columns: minmax(104px, 1fr); scroll-snap-type: x mandatory; }
+  .fc { scroll-snap-align: start; }
+  .foot { padding-bottom: max(26px, env(safe-area-inset-bottom)); }
 }
+@media (max-width: 360px) {
+  .tools .pill { padding: 6px 10px; }
+  .temp { font-size: 4rem; }
+}
+/* Bigger tap targets on touch screens */
+@media (pointer: coarse) {
+  .pill { padding: 8px 14px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .tab { padding: 8px 14px; }
+  .alert { padding: 12px 16px; }
+}
+body.radar-open { overflow: hidden; }
 
 /* ---------- hero ---------- */
 .hero-main { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }

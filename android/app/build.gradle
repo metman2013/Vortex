@@ -1,0 +1,60 @@
+// Vortex for Android: a full-screen window onto your Vortex site.
+//
+// Gradle properties (set by .github/workflows/android.yml):
+//   vortexUrl          site the app opens, e.g. https://vortex.example.com/
+//                      (blank: the app asks for it on first launch)
+//   vortexVersion      versionName, e.g. 1.2.3
+//   vortexVersionCode  versionCode, e.g. 10203
+// Signing (release): environment ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD,
+// ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. Without them the debug key is used.
+plugins {
+    id 'com.android.application'
+}
+
+def prop = { String name, String fallback -> (project.findProperty(name) ?: fallback).toString().trim() }
+def siteUrl = prop('vortexUrl', '')
+if (siteUrl && !(siteUrl ==~ /https?:\/\/[A-Za-z0-9.\-:\[\]]+(\/[A-Za-z0-9._~\/%\-]*)?/)) {
+    throw new GradleException("vortexUrl doesn't look like a web address: ${siteUrl}")
+}
+def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
+
+android {
+    namespace 'io.github.metman2013.vortex'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.metman2013.vortex'
+        minSdk 24
+        targetSdk 35
+        versionCode prop('vortexVersionCode', '1').toInteger()
+        versionName prop('vortexVersion', '0.0.0-dev')
+        buildConfigField 'String', 'VORTEX_URL', "\"${siteUrl}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        if (keystore) {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

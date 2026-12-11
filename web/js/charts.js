@@ -109,9 +109,10 @@ export class TimeChart {
         ctx.textAlign = 'left'; ctx.fillText(axes.right.fmt(v), w - pad.r + 8, y + 4);
       }
     }
-    // x labels every ~3h
+    // x labels: the smallest hour step that leaves ~52px per label (fits "12 PM")
     ctx.textAlign = 'center';
-    const stepH = (t1 - t0) > 30 * 3600e3 ? 6 : 3;
+    const pxPerHour = pw / Math.max(1, (t1 - t0) / 3600e3);
+    const stepH = [1, 2, 3, 4, 6, 8, 12, 24].find((n) => n * pxPerHour >= 52) || 24;
     const first = Math.ceil(t0 / 3600e3) * 3600e3;
     for (let t = first; t <= t1; t += 3600e3) {
       const hr = Number(new Date(t).toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: this.timeZone }));
