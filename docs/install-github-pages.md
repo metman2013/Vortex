@@ -60,7 +60,7 @@ Same page, **Variables tab → New repository variable**. All optional:
 | `TIMEZONE` | `America/New_York` | normally automatic |
 | `UNITS` | `imperial` or `metric` | default units (visitors can switch) |
 | `BACKGROUND` | `weather`, `temperature`, `minimal` | default background |
-| `RADAR_PROVIDER` | `rainviewer` or `nexrad` | radar source |
+| `RADAR_PROVIDER` | `auto` (default), `nexrad` or `rainviewer` | radar source; `auto` uses NEXRAD in the US |
 | `FOOTER_LINKS` | `QRZ\|https://www.qrz.com/db/KD2YFY` | extra footer links, comma-separated `Label\|URL` |
 | `PAGES_CNAME` | `vortex.kd2yfy.net` | your custom domain (see step 5) |
 

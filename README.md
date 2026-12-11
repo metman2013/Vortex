@@ -18,7 +18,7 @@ Run it however suits you. **Step-by-step guides are in [`docs/`](docs/README.md)
 
 - **Big current temperature**, feels-like, today's high/low, 24 h sparkline, 1 h change
 - **Wind compass** with an animated arrow, 10-minute average, gusts, max gust, Beaufort scale
-- **Animated radar**: [RainViewer](https://www.rainviewer.com/) (worldwide) or NOAA NEXRAD via [IEM](https://mesonet.agron.iastate.edu/) (US)
+- **Animated radar**: NOAA NEXRAD via [IEM](https://mesonet.agron.iastate.edu/) for US stations (the default there), [RainViewer](https://www.rainviewer.com/) elsewhere
 - Humidity and dew-point comfort, pressure with 3 h trend, rain totals (rate, today, event, week, month, year)
 - Sun & UV with sunrise and sunset, indoor conditions, air quality (PM2.5 → AQI), lightning (shown only if your station reports them)
 - Interactive 24 h charts: temperature/dew point, wind/gust, pressure, rain, solar/UV

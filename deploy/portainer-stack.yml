@@ -59,7 +59,7 @@ services:
       BACKGROUND: ${BACKGROUND:-weather}
       SKY_DATA: ${SKY_DATA:-true}
       RADAR_ENABLED: ${RADAR_ENABLED:-true}
-      RADAR_PROVIDER: ${RADAR_PROVIDER:-rainviewer}
+      RADAR_PROVIDER: ${RADAR_PROVIDER:-auto}
       RADAR_ZOOM: ${RADAR_ZOOM:-7}
       NWS_ALERTS: ${NWS_ALERTS:-true}
       NWS_FORECAST: ${NWS_FORECAST:-true}

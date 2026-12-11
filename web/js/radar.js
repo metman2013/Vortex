@@ -1,6 +1,7 @@
 // Animated radar using free sources:
 //  - RainViewer (global): https://www.rainviewer.com/api.html
-//  - NEXRAD composite via Iowa Environmental Mesonet (US only)
+//  - NEXRAD composite via Iowa Environmental Mesonet (contiguous US, no key)
+// RADAR_PROVIDER=auto (default) picks NEXRAD inside the US and RainViewer elsewhere.
 // Base map: CARTO dark/light tiles with OpenStreetMap data.
 
 /* global L */
@@ -26,6 +27,19 @@ async function rainviewerFrames() {
   }));
 }
 
+// IEM's NEXRAD composite covers the contiguous United States.
+export function inNexradCoverage(lat, lon) {
+  return isFinite(lat) && isFinite(lon) && lat >= 24 && lat <= 50 && lon >= -125 && lon <= -66;
+}
+
+// 'auto' (the default) uses keyless NOAA NEXRAD inside its coverage and
+// RainViewer everywhere else.
+export function pickRadarProvider(provider, lat, lon) {
+  const p = String(provider || 'auto').toLowerCase();
+  if (p === 'nexrad' || p === 'rainviewer') return p;
+  return inNexradCoverage(lat, lon) ? 'nexrad' : 'rainviewer';
+}
+
 function nexradFrames() {
   // IEM keeps 5-minute composites for the last 50 minutes.
   const now = Date.now();
@@ -47,9 +61,10 @@ export class Radar {
     this.playing = true;
   }
 
-  init({ lat, lon, zoom = 7, provider = 'rainviewer', theme = 'dark' }) {
+  init({ lat, lon, zoom = 7, provider = 'auto', theme = 'dark' }) {
     if (typeof L === 'undefined') { this.el.textContent = 'Map library failed to load.'; return; }
-    this.provider = provider;
+    this.provider = pickRadarProvider(provider, lat, lon);
+    this.canUseNexrad = inNexradCoverage(lat, lon);
     const center = isFinite(lat) && isFinite(lon) ? [lat, lon] : [39.8, -98.6];
     this.map = L.map(this.el, {
       zoomControl: false, attributionControl: true, scrollWheelZoom: false, worldCopyJump: true,
@@ -65,10 +80,7 @@ export class Radar {
     if (isFinite(lat)) {
       L.marker(center, { icon: L.divIcon({ className: '', html: '<div class="station-pin"></div>', iconSize: [14, 14] }), interactive: false }).addTo(this.map);
     }
-    if (provider === 'nexrad' && this.creditEl) {
-      this.creditEl.textContent = 'NOAA NEXRAD via IEM';
-      this.creditEl.href = 'https://mesonet.agron.iastate.edu/';
-    }
+    this.updateCredit();
 
     this.playBtn.addEventListener('click', () => this.toggle());
     this.expandBtn.addEventListener('click', () => {
@@ -84,6 +96,13 @@ export class Radar {
     this.loop();
   }
 
+  updateCredit() {
+    if (!this.creditEl) return;
+    const nexrad = this.provider === 'nexrad';
+    this.creditEl.textContent = nexrad ? 'NOAA NEXRAD via IEM' : 'RainViewer';
+    this.creditEl.href = nexrad ? 'https://mesonet.agron.iastate.edu/' : 'https://www.rainviewer.com/';
+  }
+
   setTheme(theme) {
     if (!this.map) return;
     const light = theme === 'light';
@@ -97,8 +116,15 @@ export class Radar {
       frames = this.provider === 'nexrad' ? nexradFrames() : await rainviewerFrames();
     } catch (e) {
       console.warn('radar:', e.message);
-      this.timeEl.textContent = '· unavailable';
-      return;
+      // RainViewer down or refusing requests: switch to NEXRAD where it covers the station.
+      if (this.provider === 'rainviewer' && this.canUseNexrad) {
+        this.provider = 'nexrad';
+        this.updateCredit();
+        frames = nexradFrames();
+      } else {
+        this.timeEl.textContent = '· unavailable';
+        return;
+      }
     }
     const old = this.layers;
     this.layers = frames.map((f) => ({

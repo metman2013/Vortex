@@ -24,7 +24,7 @@ write_files:
       LONGITUDE=
       TIMEZONE=
       UNITS=imperial
-      RADAR_PROVIDER=rainviewer
+      RADAR_PROVIDER=auto
       PORT=8080
 
 runcmd:

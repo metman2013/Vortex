@@ -22,7 +22,7 @@ export function loadConfig(env = process.env) {
       units: (env.UNITS || 'imperial').toLowerCase(), // imperial | metric
       radar: {
         enabled: bool(env.RADAR_ENABLED, true),
-        provider: (env.RADAR_PROVIDER || 'rainviewer').toLowerCase(), // rainviewer | nexrad
+        provider: (env.RADAR_PROVIDER || 'auto').toLowerCase(), // auto | nexrad | rainviewer
         zoom: num(env.RADAR_ZOOM, 7),
       },
       nwsAlerts: bool(env.NWS_ALERTS, true),
